@@ -4,14 +4,16 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.1.0/TamilTerminalMono-1.1.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.2.0/TamilTerminalMono-1.2.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-Version 1.1.0 gives wide forms such as **ணு, ணி, ஹி, ஸி** more room, keeps Tamil digits aligned, and adds a matching Bold face.
+Version 1.2.0 reduces gaps in words like **புதுப்பிப்பு** and before the period in **எழுதுகிறேன்.** The spacing adjustment stays within half a cell, even in long words. [Compare the two versions](docs/build.md#spacing-comparison).
+
+பதிப்பு 1.2.0-இல் **புதுப்பிப்பு** போன்ற சொற்களில் எழுத்துகளுக்கு இடையே உள்ள இடைவெளி சீராக இருக்கும். **எழுதுகிறேன்.** போன்ற சொற்களுக்கும் முற்றுப்புள்ளிக்கும் இடையிலான இடைவெளியும் குறைந்துள்ளது.
 
 ### Regular
 
@@ -29,12 +31,14 @@ All three previews use the same [sample text](examples/sample.txt), 18 pt type a
 
 ## Install on Windows
 
-1. Extract the ZIP. Open **TamilTerminalMono-Regular.ttf** and **TamilTerminalMono-Bold.ttf** and select **Install** for each. If you have version 1.0, allow Windows to replace the previous Regular face.
+1. Download and extract the ZIP. Open **TamilTerminalMono-Regular.ttf** and **TamilTerminalMono-Bold.ttf** and select **Install** for each. When upgrading, allow Windows to replace the older files.
 2. Close all Windows Terminal windows and reopen the app.
 3. Go to **Settings → Profiles → Defaults → Appearance → Font face**. To change only one profile, choose that profile instead of Defaults.
 4. Choose **Tamil Terminal Mono** and select **Save**. Both weights share this family name. To display all text in Bold, change **Font weight** to **Bold**.
 
 If the font is missing from the list, turn on **Show all fonts** and check that it appears in **Windows Settings → Personalization → Fonts**. A profile with its own font setting overrides Defaults.
+
+If Terminal still shows the old spacing or reports a missing font after an upgrade, close Terminal, uninstall **Tamil Terminal Mono** in Windows Settings and install both new files again.
 
 ## தமிழில் நிறுவும் முறை
 
@@ -45,33 +49,40 @@ If the font is missing from the list, turn on **Show all fonts** and check that 
 
 அனைத்து எழுத்துகளும் தடிமனாகத் தெரிய **Font weight** பகுதியில் **Bold** என்பதைத் தேர்ந்தெடுக்கவும். தமிழில் தட்டச்சு செய்யத் தமிழ் விசைப்பலகையைத் தனியாகச் சேர்க்க வேண்டும்.
 
+புதுப்பித்த பிறகும் பழைய இடைவெளி தெரிந்தால் அல்லது எழுத்துரு கிடைக்கவில்லை என்ற பிழை வந்தால், Terminal சாளரங்களை மூடவும். Windows Settings-இல் **Tamil Terminal Mono** எழுத்துருவை நீக்கிவிட்டு இரண்டு புதிய கோப்புகளையும் மீண்டும் நிறுவவும்.
+
 ## Try it
 
 Paste this line into PowerShell to check the result.
 
 ```powershell
-Write-Output "வணக்கம், உலகம்! தமிழில் எழுதுகிறேன். ௧௨௩ 123"
+Write-Output "வணக்கம், உலகம்! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
 ```
 
 <details>
-<summary>Set the font in settings.json</summary>
+<summary>Optional punctuation setting in settings.json · நிறுத்தக்குறிகளுக்கான விருப்ப அமைப்பு</summary>
 
-Set `font.face` in your existing profile or in `profiles.defaults`. Keep the other settings in that object. For example, a profile's font setting can look like this.
+The new spacing works with the default settings. For tighter punctuation, try adding `"liga": 1` to `font.features` in your profile or in `profiles.defaults`. Keep any other font settings. This is an example of the profile fragment.
 
 ```json
 {
   "font": {
-    "face": "Tamil Terminal Mono"
+    "face": "Tamil Terminal Mono",
+    "features": { "liga": 1 }
   }
 }
 ```
+
+In our Windows Terminal tests, explicitly enabling this feature let the renderer position closing punctuation together with Tamil. A dot in a filename such as `தமிழில்.txt` can also move slightly towards the Tamil text. To undo the change, restore your previous `features` setting.
+
+புதிய எழுத்துருவைப் பயன்படுத்த இந்த அமைப்பு தேவையில்லை. நிறுத்தக்குறிகள் சொல்லுக்கு இன்னும் அருகில் தெரிய வேண்டுமெனில் `font.features` பகுதியில் `"liga": 1` என்பதைச் சேர்க்கலாம். `தமிழில்.txt` போன்ற கோப்புப் பெயர்களிலும் புள்ளி சற்றே நகரலாம்.
 
 </details>
 
 ## What to expect
 
 - Each weight covers 72 Tamil Unicode characters and 348 fitted forms. The text stays Unicode, so copying and searching work as usual.
-- Some words leave extra space before punctuation or the next word. The cursor and selection still follow terminal cells, so they can sit ahead of the visible letters. Longer words and text split by styling can have uneven spacing.
+- The cursor and selection follow the terminal grid. Letter positioning adjusts only the visible ink. Word endings can still have extra space, especially where the terminal splits text by colour, style or script.
 - Tamil spacing works even when code kerning is off. Typing Tamil requires a Tamil input method.
 - Tested with Windows Terminal. Other applications may shape or measure Tamil differently. To switch back, select your previous font in the same settings.
 

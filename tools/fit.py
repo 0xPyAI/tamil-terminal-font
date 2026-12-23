@@ -1,5 +1,6 @@
 """Fit complete Tamil forms to the terminal grid. Called by build.py."""
 
+import json
 import sys
 import unicodedata
 from functools import cache
@@ -17,11 +18,12 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.instancer import instantiateVariableFont
-from spacing import STEP, add_spacing
+from spacing import STEP
 
-SRC, CASCADIA, OUT = (Path(a) for a in sys.argv[1:4])
-WEIGHT = int(sys.argv[4])
+SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
+WEIGHT = int(sys.argv[5])
 WIDTH = 62.5
+NORMAL_WIDTH = 100
 primary = TTFont(CASCADIA)
 UPEM = primary["head"].unitsPerEm
 CELL = primary["hmtx"][primary.getBestCmap()[ord("0")]][0]
@@ -30,7 +32,7 @@ var_order = var.getGlyphOrder()
 var_face = hb.Face(SRC.read_bytes())
 SOURCE_SCALE = UPEM / var["head"].unitsPerEm
 
-# Use the condensed Tamil design at 600 source units per terminal cell.
+# Use 600 Tamil source units per terminal cell.
 # Lift the baseline slightly and compress only the part below it to keep
 # the deepest strokes inside Cascadia's line box at fractional display scales.
 SCALE = CELL / 600
@@ -38,6 +40,28 @@ LIFT = 88
 BOTTOM = 432
 DESCENT_SCALE = (BOTTOM + LIFT) / 323
 EDGE = 16
+
+# Positions in the normal-width Noto drawing where we can lengthen a
+# horizontal stroke without widening a stem or the loop of a vowel sign.
+# The two guides in டி keep the loop centred on the lengthened base.
+GUIDES = {
+    "பு": (360,),
+    "டி": (250, 750),
+    "சு": (600,),
+    "ரி": (265,),
+    "யு": (575,),
+    "பூ": (445,),
+}
+
+
+def extend(x, y, text, extra):
+    if not extra:
+        return x
+    # The diagonal tail of ரி moves with its right stem.
+    if text == "ரி" and y < 0:
+        return x + extra
+    guides = GUIDES[text]
+    return x + extra * sum(x > guide for guide in guides) / len(guides)
 
 
 def map_y(y):
@@ -58,16 +82,16 @@ def shape(face, text):
 
 
 @cache
-def design(weight):
-    axes = {"wght": weight, "wdth": WIDTH}
+def design(weight, width):
+    axes = {"wght": weight, "wdth": width}
     face = hb.Font(var_face)
     face.set_variations(axes)
     return face, var.getGlyphSet(location=axes)
 
 
-def outline(name, text, weight):
+def outline(name, text, weight, width):
     """Draw one syllable including the original mark placement and reordering."""
-    face, glyphs = design(weight)
+    face, glyphs = design(weight, width)
     if text is None:
         parts = [(name, 0, 0)]
         advance = glyphs[name].width
@@ -82,9 +106,39 @@ def outline(name, text, weight):
         pen = DecomposingRecordingPen(glyphs)
         glyphs[part].draw(pen)
         pen.replay(TransformPen(recording, (1, 0, 0, 1, x, y)))
+    extra = 0
+    if text in GUIDES and width == NORMAL_WIDTH:
+        # Close three quarters of the shortfall to a 1.8-cell drawing.
+        extra = round(max(0, 1.8 * CELL / SCALE - advance) * 0.75)
+        recording.value = [
+            (op, tuple(None if p is None else (extend(*p, text, extra), p[1]) for p in points))
+            for op, points in recording.value
+        ]
+        advance += extra
     bounds = BoundsPen(None)
     recording.replay(bounds)
-    return recording, advance, bounds.bounds, len(parts)
+    return recording, advance, bounds.bounds, len(parts), extra
+
+
+def design_width(text, cells):
+    """Use Noto's wider drawings when a condensed syllable underfills its cells."""
+    if cells < 2:
+        return WIDTH
+
+    def measure(width):
+        face, _ = design(WEIGHT, width)
+        return sum(pos.x_advance for _, pos in shape(face, text))
+
+    target = cells * CELL / SCALE
+    narrow = measure(WIDTH)
+    if (target - narrow) * SCALE <= 60:
+        return WIDTH
+    normal = measure(NORMAL_WIDTH)
+    if normal <= narrow:
+        return WIDTH
+    # Allow for rounding when reshaping the entire syllable at the new width.
+    fraction = min(1, (target - 5 - narrow) / (normal - narrow))
+    return round(WIDTH + (NORMAL_WIDTH - WIDTH) * fraction, 1)
 
 
 def fitted_width(advance, bounds, components, cells):
@@ -97,10 +151,11 @@ def fitted_width(advance, bounds, components, cells):
 
 def fit(name, text, cells):
     """Return the outline, horizontal transform and desired in-word width."""
-    rec, natural, bounds, parts = outline(name, text, WEIGHT)
+    width = design_width(text, cells)
+    rec, natural, bounds, parts, extension = outline(name, text, WEIGHT, width)
     advance = cells * CELL
     if bounds is None:
-        return TTGlyphPen(None).glyph(), (1.0, 0), advance
+        return TTGlyphPen(None).glyph(), (SOURCE_SCALE, 0, None, 0), advance
 
     sx = SCALE
     offset = 0.0
@@ -109,7 +164,9 @@ def fit(name, text, cells):
         # A very wide form needs heavier stems to survive horizontal compression.
         if sx < SCALE * 0.95:
             extra = round(180 * (SCALE / sx - 1) / 5) * 5
-            rec, natural, bounds, parts = outline(name, text, min(900, WEIGHT + extra))
+            rec, natural, bounds, parts, extension = outline(
+                name, text, min(900, WEIGHT + extra), width
+            )
             sx = fitted_width(natural, bounds, parts, cells)
         left, _, right, _ = bounds
         # Split the remaining space in proportion to the original side bearings.
@@ -127,7 +184,7 @@ def fit(name, text, cells):
             (op, tuple(None if p is None else (p[0] * sx + offset, map_y(p[1])) for p in points))
         )
     mapped.replay(pen)
-    return pen.glyph(), (sx / SOURCE_SCALE, offset), min(advance, natural * SCALE)
+    return pen.glyph(), (sx, offset, text, extension), min(advance, natural * SCALE)
 
 
 # Retain Noto's shaping tables and discover the sequences after Indic reordering.
@@ -207,10 +264,13 @@ for fr in psts:
 def move(anchor, name):
     if anchor is None:
         return None
-    a, b = xform[name]
+    sx, offset, text, extension = xform[name]
     new = ot.Anchor()
     new.Format = 1
-    new.XCoordinate = round(anchor.XCoordinate * a + b)
+    x = extend(
+        anchor.XCoordinate / SOURCE_SCALE, anchor.YCoordinate / SOURCE_SCALE, text, extension
+    )
+    new.XCoordinate = round(x * sx + offset)
     new.YCoordinate = round(map_y(anchor.YCoordinate / SOURCE_SCALE))
     return new
 
@@ -276,7 +336,7 @@ for table in font["cmap"].tables:
     table.cmap.pop(0x25CC, None)
 if "STAT" in font:
     del font["STAT"]
-add_spacing(font, spacing)
-font["post"].formatType = 3.0
+# Keep glyph names until the Tamil and Cascadia punctuation glyphs share a font.
 font.save(OUT)
+SPACING.write_text(json.dumps(spacing), encoding="utf-8")
 print(f"Fitted {len(clusters)} Tamil forms and built {len(ligatures)} cluster ligatures.")

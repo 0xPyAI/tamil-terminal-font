@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import subprocess
 import sys
 import tempfile
@@ -12,12 +13,13 @@ from fontTools.merge import Merger
 from fontTools.otlLib.maxContextCalc import maxCtxFont
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
+from spacing import add_spacing
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.1.0"
-VERSION = "1.100"  # TrueType version, shared by both styles.
+RELEASE = "1.2.0"
+VERSION = "1.200"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"
@@ -128,11 +130,26 @@ def build_style(mono, tamil, tmp, style, output):
                 del font[tag]
         font.save(latin)
     fitted = tmp / f"tamil-{style}.ttf"
+    spacing = tmp / f"spacing-{style}.json"
     subprocess.run(
-        [sys.executable, "-X", "utf8", TOOLS / "fit.py", tamil, latin, fitted, str(weight)],
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            TOOLS / "fit.py",
+            tamil,
+            latin,
+            fitted,
+            spacing,
+            str(weight),
+        ],
         check=True,
     )
     with TTFont(latin) as primary, Merger().merge([str(latin), str(fitted)]) as result:
+        levels = json.loads(spacing.read_text(encoding="utf-8"))
+        if levels.keys() & set(primary.getGlyphOrder()):
+            raise ValueError("Tamil spacing glyph names overlap the primary font")
+        add_spacing(result, levels)
         finish(result, primary, style)
         output.parent.mkdir(parents=True, exist_ok=True)
         result.save(output)

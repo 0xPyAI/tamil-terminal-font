@@ -1,11 +1,11 @@
-Tamil Terminal Mono 1.1.0
+Tamil Terminal Mono 1.2.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Windows installation
 
 1. Extract the ZIP. Open TamilTerminalMono-Regular.ttf and TamilTerminalMono-Bold.ttf
-   and select Install for each file. Allow Windows to replace the older Regular
-   face if you already have version 1.0.
+   and select Install for each file. When upgrading, allow Windows to replace
+   the older files.
 2. Close all Windows Terminal windows and reopen Windows Terminal.
 3. Open Settings → Profiles → Defaults → Appearance → Font face.
 4. Select Tamil Terminal Mono and click Save. To change just one profile,
@@ -15,6 +15,9 @@ Windows installation
 
 If the font is missing, enable Show all fonts and check the installed fonts
 in Windows Settings → Personalization → Fonts.
+If Terminal still shows the old spacing or a font error after an update,
+close Terminal, uninstall Tamil Terminal Mono in Windows Settings and
+install both new files again.
 
 தமிழில் நிறுவும் முறை
 
@@ -27,13 +30,28 @@ in Windows Settings → Personalization → Fonts.
    Tamil Terminal Mono என்பதைத் தேர்ந்தெடுத்து Save அழுத்தவும்.
 5. அனைத்து எழுத்துகளும் தடிமனாகத் தெரிய Font weight பகுதியில் Bold என்பதைத் தேர்ந்தெடுக்கவும்.
 
+புதுப்பித்த பிறகும் பழைய இடைவெளி தெரிந்தால் அல்லது எழுத்துரு கிடைக்கவில்லை
+என்ற பிழை வந்தால், Terminal சாளரங்களை மூடவும். Windows Settings-இல் Tamil
+Terminal Mono எழுத்துருவை நீக்கிவிட்டு இரண்டு புதிய கோப்புகளையும் மீண்டும் நிறுவவும்.
+
 Try this in PowerShell / PowerShell-இல் இதை முயற்சி செய்யவும்
 
-Write-Output "வணக்கம், உலகம்! தமிழில் எழுதுகிறேன். ௧௨௩ 123"
+Write-Output "வணக்கம், உலகம்! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
 
 The font changes the display of text. To type Tamil, add a Tamil input method.
 The terminal grid can leave extra space at word endings or before punctuation.
 தமிழில் தட்டச்சு செய்யத் தமிழ் விசைப்பலகையைத் தனியாகச் சேர்க்க வேண்டும்.
+
+Optional punctuation setting / நிறுத்தக்குறிகளுக்கான விருப்ப அமைப்பு
+
+The improved spacing works with the default settings. To bring punctuation
+closer, you can add "liga": 1 to font.features in your Windows Terminal
+profile in settings.json. Keep your other settings. A filename dot can also
+move slightly. Restore your previous features setting to undo the change.
+
+நிறுத்தக்குறிகள் சொல்லுக்கு இன்னும் அருகில் தெரிய வேண்டுமெனில்
+font.features பகுதியில் "liga": 1 என்பதைச் சேர்க்கலாம். தமிழில்.txt போன்ற
+கோப்புப் பெயர்களிலும் புள்ளி சற்றே நகரலாம்.
 
 To switch back, choose your previous font under Font face.
 The font is distributed under the SIL Open Font License 1.1. See OFL.txt.
