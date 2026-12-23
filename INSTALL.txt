@@ -1,13 +1,17 @@
-Tamil Terminal Mono 1.0.0
+Tamil Terminal Mono 1.1.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Windows installation
 
-1. Extract the ZIP if needed. Open TamilTerminalMono-Regular.ttf and click Install.
+1. Extract the ZIP. Open TamilTerminalMono-Regular.ttf and TamilTerminalMono-Bold.ttf
+   and select Install for each file. Allow Windows to replace the older Regular
+   face if you already have version 1.0.
 2. Close all Windows Terminal windows and reopen Windows Terminal.
 3. Open Settings → Profiles → Defaults → Appearance → Font face.
 4. Select Tamil Terminal Mono and click Save. To change just one profile,
    select that profile in place of Defaults.
+5. Both weights share one family name. For bold text throughout the profile,
+   choose Bold under Font weight.
 
 If the font is missing, enable Show all fonts and check the installed fonts
 in Windows Settings → Personalization → Fonts.
@@ -15,10 +19,13 @@ in Windows Settings → Personalization → Fonts.
 தமிழில் நிறுவும் முறை
 
 1. ZIP கோப்பைப் பதிவிறக்கியிருந்தால், அதிலுள்ள கோப்புகளைப் பிரித்தெடுக்கவும்.
-2. TamilTerminalMono-Regular.ttf கோப்பைத் திறந்து Install என்பதைத் தேர்ந்தெடுக்கவும்.
+2. TamilTerminalMono-Regular.ttf, TamilTerminalMono-Bold.ttf ஆகிய இரு கோப்புகளையும்
+   ஒவ்வொன்றாகத் திறந்து Install அழுத்தவும். பழைய பதிப்பைப் புதுப்பிக்க Windows
+   அனுமதி கேட்டால் Yes அழுத்தவும்.
 3. Windows Terminal சாளரங்கள் அனைத்தையும் மூடிவிட்டு மீண்டும் திறக்கவும்.
 4. Settings → Profiles → Defaults → Appearance → Font face பகுதியில்
    Tamil Terminal Mono என்பதைத் தேர்ந்தெடுத்து Save அழுத்தவும்.
+5. அனைத்து எழுத்துகளும் தடிமனாகத் தெரிய Font weight பகுதியில் Bold என்பதைத் தேர்ந்தெடுக்கவும்.
 
 Try this in PowerShell / PowerShell-இல் இதை முயற்சி செய்யவும்
 

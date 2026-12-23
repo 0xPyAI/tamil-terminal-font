@@ -1,6 +1,6 @@
 # Building Tamil Terminal Mono
 
-Install the [prebuilt font](../fonts/TamilTerminalMono-Regular.ttf) to use it. These steps are for contributors working on the typeface.
+Install the [prebuilt fonts](../fonts/) to use Tamil Terminal Mono. These steps are for contributors working on the typeface.
 
 ## Rebuild from source
 
@@ -16,7 +16,7 @@ py -3.14 -m venv .venv
 
 On macOS or Linux, create the environment with `python3.14 -m venv .venv` and use `.venv/bin/python` for the remaining commands.
 
-The build writes `fonts/TamilTerminalMono-Regular.ttf`. Use `--output PATH` to create a separate copy for comparison. The test and packaging scripts always read the file in `fonts/`. Packaging runs the tests again and creates the TTF, ZIP and checksums in `dist/`.
+The build writes both weights to `fonts/`. Use `--output-dir DIRECTORY` to build a separate pair, or `--output PATH` for just the Regular face. The test and packaging scripts always read the file in `fonts/`. Packaging runs the tests again and creates both TTFs, a ZIP and checksums in `dist/`.
 
 ## Sources
 
@@ -31,13 +31,15 @@ Both inputs are distributed under the [SIL Open Font License 1.1](../OFL.txt). K
 
 ## How spacing works
 
-1. Cascadia Mono Regular establishes a 1,200-unit cell on a 2,048-unit em. The build retains the original Latin outlines, hints and vertical metrics.
-2. [fit.py](../tools/fit.py) shapes 348 Tamil forms from Noto Sans Tamil. It varies width and weight to fit each outline to its measured number of cells. Substitutions in the OpenType `psts` feature combine multi-glyph forms after Tamil shaping.
-3. [spacing.py](../tools/spacing.py) measures unused horizontal space. OpenType `kern` lookups move following glyphs to the left within a word, looking back at most 16 glyphs. The advances still add up to the full cell count. The space saved inside the word can remain at its end.
-4. The build merges the faces, sorts layout features, embeds the license and fixes the file timestamps for reproducible output.
+1. Cascadia Mono sets a 1,200-unit cell on a 2,048-unit em. Each weight retains the corresponding Latin outlines, hints and line metrics.
+2. [fit.py](../tools/fit.py) shapes 348 Tamil forms at the condensed end of the Noto Sans Tamil width axis. It starts at weight 400 for Regular or 700 for Bold. It narrows the complete form only when needed and compensates for thin strokes. Substitutions in the OpenType `psts` feature combine multi-glyph forms after vowel reordering.
+3. [spacing.py](../tools/spacing.py) measures how much room each form leaves in its cells. It uses the Indic `dist` feature to move following forms left within the same word, looking back at most 40 glyphs. Each lookup contributes one bit of the adjustment in 40-unit steps. The advances still add up to whole cells. Digits and spaces stop the adjustment, and the terminal can leave extra space at the word boundary.
+4. The build merges the faces, sets the weight and style flags for one family, sorts layout features, embeds the license and fixes the file timestamps for reproducible output.
+
+Tamil Cells Regular and Bold were visual references. The build requires only the two pinned sources above.
 
 ## Verification
 
-[The test suite](../tools/test_font.py) checks metadata, coverage, glyph bounds, advances, decomposed vowels, positioning, ASCII spacing and feature order. The [sample](../examples/sample.txt) is suitable for visual comparison.
+[The test suite](../tools/test_font.py) checks both weights for style linking, metadata, coverage, glyph bounds, advances, decomposed vowels, positioning, Tamil digits, ASCII spacing and feature order. The [sample](../examples/sample.txt) is suitable for visual comparison.
 
-For version 1.0.0 we also tested the TTF privately on Windows with DirectWrite and GDI. The Windows Terminal renderer was exercised with Direct2D and Direct3D 11, including 10 pt at 96 dpi, 16 pt at 120 dpi and 20 pt at 192 dpi. These native checks are separate from the Python test suite.
+For version 1.1.0, DirectWrite selected both weights without simulating Bold. Separate Windows Terminal renderer tests covered Direct2D and Direct3D 11 at seven font size and display scaling combinations from 10 pt at 96 dpi to 20 pt at 192 dpi. We checked all 348 forms in each weight and compared the ASCII output with the matching Cascadia Mono weight. These native checks run separately from the Python test suite.

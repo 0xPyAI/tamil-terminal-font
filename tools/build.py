@@ -1,4 +1,4 @@
-"""Build the regular TrueType face from two pinned, OFL-licensed fonts."""
+"""Build Tamil Terminal Mono Regular and Bold from two pinned, OFL-licensed fonts."""
 
 import argparse
 import hashlib
@@ -16,9 +16,11 @@ from fontTools.varLib.instancer import instantiateVariableFont
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-PS_NAME = "TamilTerminalMono-Regular"
+RELEASE = "1.1.0"
+VERSION = "1.100"  # TrueType version, shared by both styles.
+STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
-DEFAULT_FONT = ROOT / "fonts" / f"{PS_NAME}.ttf"
+DEFAULT_DIR = ROOT / "fonts"
 REVISION = "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
 SOURCES = {
     "cascadiamono": (
@@ -68,7 +70,9 @@ def sort_features(table):
             lang.ReqFeatureIndex = new_index[lang.ReqFeatureIndex]
 
 
-def finish(font, primary):
+def finish(font, primary, style):
+    ps_name = f"TamilTerminalMono-{style}"
+    bold = style == "Bold"
     license_text = (ROOT / "OFL.txt").read_text(encoding="utf-8").strip()
     credits = license_text.split("\n\nThis Font Software")[0]
     names = font["name"]
@@ -76,11 +80,11 @@ def finish(font, primary):
     for key, value in {
         0: credits,
         1: FAMILY,
-        2: "Regular",
-        3: f"1.000;NONE;{PS_NAME}",
-        4: FAMILY,
-        5: "Version 1.000",
-        6: PS_NAME,
+        2: style,
+        3: f"{VERSION};NONE;{ps_name}",
+        4: f"{FAMILY} Bold" if bold else FAMILY,
+        5: f"Version {VERSION}",
+        6: ps_name,
         8: "Tamil Terminal Mono contributors",
         9: "Based on designs by Aaron Bell and Jelle Bosma - Monotype Design Team",
         10: "Cascadia Mono with Tamil glyphs adapted from Noto Sans Tamil for Windows Terminal.",
@@ -93,7 +97,8 @@ def finish(font, primary):
     font.recalcTimestamp = False
     head = font["head"]
     head.created = head.modified = 3880828800  # 2026-12-23 UTC, in seconds since 1904
-    head.fontRevision = 1.0
+    head.fontRevision = float(VERSION)
+    head.macStyle = int(bold)
     # Keep the primary font's integer pixel sizing for its TrueType hints.
     # The merger otherwise drops bit 3 when adding unhinted Tamil outlines.
     head.flags = (head.flags & ~8) | (primary["head"].flags & 8)
@@ -104,7 +109,8 @@ def finish(font, primary):
     os2.sxHeight = primary["OS/2"].sxHeight
     os2.sCapHeight = primary["OS/2"].sCapHeight
     os2.xAvgCharWidth = font["hmtx"][font.getBestCmap()[ord("0")]][0]
-    os2.usWeightClass = 400
+    os2.usWeightClass = STYLES[style]
+    os2.fsSelection = (primary["OS/2"].fsSelection & ~0x60) | (0x20 if bold else 0x40)
     os2.panose.bProportion = 9
     os2.recalcUnicodeRanges(font)
     for tag in ("GPOS", "GSUB"):
@@ -112,28 +118,37 @@ def finish(font, primary):
     os2.usMaxContext = maxCtxFont(font)
 
 
-def build(sources, output):
+def build_style(mono, tamil, tmp, style, output):
+    weight = STYLES[style]
+    latin = tmp / f"latin-{style}.ttf"
+    with TTFont(mono) as font:
+        instantiateVariableFont(font, {"wght": weight}, inplace=True)
+        for tag in ("STAT", "DSIG"):
+            if tag in font:
+                del font[tag]
+        font.save(latin)
+    fitted = tmp / f"tamil-{style}.ttf"
+    subprocess.run(
+        [sys.executable, "-X", "utf8", TOOLS / "fit.py", tamil, latin, fitted, str(weight)],
+        check=True,
+    )
+    with TTFont(latin) as primary, Merger().merge([str(latin), str(fitted)]) as result:
+        finish(result, primary, style)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        result.save(output)
+    print(f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}")
+
+
+def build(sources, output_dir, output):
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         mono = get_source("cascadiamono", sources, tmp)
         tamil = get_source("notosanstamil", sources, tmp)
-        latin = tmp / "latin.ttf"
-        with TTFont(mono) as font:
-            instantiateVariableFont(font, {"wght": 400}, inplace=True)
-            for tag in ("STAT", "DSIG"):
-                if tag in font:
-                    del font[tag]
-            font.save(latin)
-        fitted = tmp / "fitted.ttf"
-        spaced = tmp / "spaced.ttf"
-        python = [sys.executable, "-X", "utf8"]
-        subprocess.run([*python, TOOLS / "fit.py", tamil, mono, fitted], check=True)
-        subprocess.run([*python, TOOLS / "spacing.py", fitted, tamil, spaced], check=True)
-        with TTFont(latin) as primary, Merger().merge([str(latin), str(spaced)]) as result:
-            finish(result, primary)
-            output.parent.mkdir(parents=True, exist_ok=True)
-            result.save(output)
-    print(f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}")
+        if output:
+            build_style(mono, tamil, tmp, "Regular", output)
+        else:
+            for style in STYLES:
+                build_style(mono, tamil, tmp, style, output_dir / f"TamilTerminalMono-{style}.ttf")
 
 
 if __name__ == "__main__":
@@ -143,6 +158,10 @@ if __name__ == "__main__":
         type=Path,
         help="Directory with cascadiamono.ttf and notosanstamil.ttf for offline builds",
     )
-    parser.add_argument("--output", type=Path, default=DEFAULT_FONT)
+    location = parser.add_mutually_exclusive_group()
+    location.add_argument(
+        "--output-dir", type=Path, default=DEFAULT_DIR, help="Write both styles to this directory"
+    )
+    location.add_argument("--output", type=Path, help="Write only Regular to this file")
     args = parser.parse_args()
-    build(args.sources, args.output)
+    build(args.sources, args.output_dir, args.output)
