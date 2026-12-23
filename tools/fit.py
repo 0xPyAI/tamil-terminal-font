@@ -19,7 +19,7 @@ from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.instancer import instantiateVariableFont
 from marks import fit_anusvara, fit_pulli, position_anusvara
-from spacing import STEP
+from spacing import EDGE, MAX_SPARE
 
 SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
 WEIGHT = int(sys.argv[5])
@@ -44,9 +44,6 @@ SCALE = CELL / 600
 LIFT = 88
 BOTTOM = 432
 DESCENT_SCALE = (BOTTOM + LIFT) / 323
-# At 9.5 pt / 96 dpi Terminal rounds 7.42 px down to 7, losing just over
-# 68 units per cell. Leave clearance for that loss on multi-cell forms too.
-EDGE = 72
 RESERVE = 24
 MAX_WEIGHT = 760
 
@@ -156,13 +153,66 @@ def fitted_width(natural, bounds, components, advance, room):
     return min(scale, advance / natural) if components > 1 else scale
 
 
+def balance_strokes(rec, name, text, width, bounds, sx):
+    """Take x and y from compatible Noto drawings at different weights.
+
+    Compression needs stronger vertical stems but the same or slightly lighter
+    crossbars. Wider forms need lighter stems. Keep the fitted ink bounds so
+    the change of weight cannot move a letter into its neighbour.
+    """
+    # Keep these joined curves from the same drawing. Combining weights can
+    # close the top of ஸீ or join the two parts of Bold ஞு.
+    if text == "ஸீ" or (text == "ஞு" and WEIGHT == 700):
+        return rec
+    ratio = sx / SCALE
+    wide = (width - WIDTH) / (NORMAL_WIDTH - WIDTH)
+    stretch = max(0, ratio - 1)
+    compression = max(0, 1 - ratio)
+    # Calibrated against the vertical stems of க and த in the two weights.
+    width_cost, stretch_cost, bar_cost = (40, 280, 36) if WEIGHT == 400 else (160, 550, 160)
+    xweight = WEIGHT - round((wide * width_cost + stretch * stretch_cost) / 5) * 5
+    yweight = WEIGHT - round(compression * bar_cost / 5) * 5
+    if ratio >= 0.96 and xweight != WEIGHT:
+        horizontal, _, other, _, _ = outline(name, text, xweight, width)
+    else:
+        horizontal, other = rec, bounds
+    vertical, *_ = outline(name, text, yweight, width)
+    factor = (bounds[2] - bounds[0]) / (other[2] - other[0])
+
+    def combine(p, q):
+        if p is None and q is None:
+            return None
+        return bounds[0] + (p[0] - other[0]) * factor, q[1]
+
+    result = RecordingPen()
+    for (op, xs), (other_op, ys) in zip(horizontal.value, vertical.value, strict=True):
+        if op != other_op:
+            raise ValueError(f"Incompatible weight drawings for {text}")
+        result.value.append((op, tuple(combine(p, q) for p, q in zip(xs, ys, strict=True))))
+    return result
+
+
+def widen_stems(glyph, text):
+    """Lengthen the straight bar, keeping stem thickness and pulli size."""
+    left = EDGE - glyph.xMin
+    right = CELL - EDGE - glyph.xMax
+    for i, (x, y) in enumerate(glyph.coordinates):
+        if y > 1300:  # Pulli above the bar.
+            dx = round((left + right) / 2)
+        elif x > CELL // 2 or (text.startswith("ர") and y < LIFT):
+            dx = right  # The diagonal tail of ர belongs to the right stem.
+        else:
+            dx = left
+        glyph.coordinates[i] = x + dx, y
+
+
 def fit(name, text, cells):
-    """Return the outline, horizontal transform and desired in-word width."""
+    """Return the outline and the horizontal transform for its anchors."""
     width = design_width(text, cells)
     rec, natural, bounds, parts, extension = outline(name, text, WEIGHT, width)
     advance = cells * CELL
     if bounds is None:
-        return TTGlyphPen(None).glyph(), (SOURCE_SCALE, 0, None, 0), advance
+        return TTGlyphPen(None).glyph(), (SOURCE_SCALE, 0, None, 0)
 
     sx = SCALE
     offset = 0.0
@@ -178,23 +228,19 @@ def fit(name, text, cells):
             )
             sx = fitted_width(natural, bounds, parts, advance, room)
         left, _, right, _ = bounds
-        # If the widest drawing still falls short, expand the ink only.
-        # Preserve its original bearings and never stretch guided forms.
+        ink = right - left
         spare = advance - RESERVE - natural * SCALE
         if cells >= 2 and sx == SCALE and spare > 0 and text not in GUIDES:
-            ink = right - left
             gain = min(ink * SCALE * 0.18, spare, max(0, room - ink * SCALE))
             sx += gain / ink
-            offset -= left * gain / ink
-            natural += gain / SCALE
-        # Split the remaining space in proportion to the original side bearings.
-        if natural * SCALE > advance or sx < SCALE:
-            fraction = max(0, left) / max(1, max(0, left) + max(0, natural - right))
-            offset = (advance - (right - left) * sx) * fraction - left * sx
-        # Keep ink inside both edges, including signs drawn at negative offsets.
-        offset = min(advance - cells * EDGE - right * sx, max(EDGE - left * sx, offset))
+        if text and "அ" <= text[0] <= "ஹ":
+            rec = balance_strokes(rec, name, text, width, bounds, sx)
+            if cells >= 2:
+                sx = max(sx, (room - MAX_SPARE) / ink)
+        # Centre the ink in the space left after allowing for rounded cells.
+        offset = EDGE + (room - ink * sx) / 2 - left * sx
         if (text and text.isdecimal()) or name in dandas:
-            offset = (advance - (right - left) * sx) / 2 - left * sx
+            offset = (advance - ink * sx) / 2 - left * sx
     pen = TTGlyphPen(None)
     mapped = RecordingPen()
     for op, points in rec.value:
@@ -202,7 +248,7 @@ def fit(name, text, cells):
             (op, tuple(None if p is None else (p[0] * sx + offset, map_y(p[1])) for p in points))
         )
     mapped.replay(pen)
-    return pen.glyph(), (sx, offset, text, extension), min(advance, natural * SCALE)
+    return pen.glyph(), (sx, offset, text, extension)
 
 
 # Retain Noto's shaping tables and discover the sequences after Indic reordering.
@@ -250,7 +296,7 @@ for text in clusters:
 
 glyf, hmtx = font["glyf"], font["hmtx"]
 xform = {}
-spacing = {}
+spacing = []
 new_names = list(ligatures.values())
 for name in order + new_names:
     text = texts.get(name)
@@ -261,15 +307,16 @@ for name in order + new_names:
         xform[name] = (SOURCE_SCALE, 0, None, 0)
         continue
     cells = cell_count(text) if text else int(hmtx[name][0] != 0)
-    glyph, xform[name], natural = fit(name, text, cells)
+    glyph, xform[name] = fit(name, text, cells)
     glyf[name] = glyph
     glyph.recalcBounds(glyf)
+    if text in ("ட", "ட்", "ப", "ப்", "ர", "ர்"):
+        widen_stems(glyph, text)
+        glyph.recalcBounds(glyf)
     advance = cells * CELL
     hmtx[name] = (advance, getattr(glyph, "xMin", 0))
     if text and not text.isdecimal():
-        # Rounding cannot move the next letter into a wide pulli or vowel sign.
-        gap = max(0, advance - glyph.xMax - cells * EDGE)
-        spacing[name] = min(round((advance - natural) / STEP), gap // STEP)
+        spacing.append(name)
 
 mark = glyf[cmap[0x0BCD]]
 for name, text in texts.items():
@@ -279,7 +326,7 @@ for name, text in texts.items():
 
 combined = fit_anusvara(font, ligatures, CELL)
 new_names.append(combined)
-spacing[combined] = 0
+spacing.append(combined)
 font.setGlyphOrder(order + new_names)
 glyf.glyphOrder = order + new_names
 gdef = font["GDEF"].table

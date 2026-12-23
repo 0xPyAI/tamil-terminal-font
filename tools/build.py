@@ -1,4 +1,4 @@
-"""Build Tamil Terminal Mono Regular and Bold from two pinned, OFL-licensed fonts."""
+"""Build Tamil Terminal Mono Regular and Bold from three pinned, OFL-licensed fonts."""
 
 import argparse
 import hashlib
@@ -14,12 +14,13 @@ from fontTools.otlLib.maxContextCalc import maxCtxFont
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from spacing import add_spacing
+from supplement import add_supplement
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.3.0"
-VERSION = "1.300"  # TrueType version, shared by both styles.
+RELEASE = "1.4.0"
+VERSION = "1.400"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"
@@ -32,6 +33,10 @@ SOURCES = {
     "notosanstamil": (
         "NotoSansTamil%5Bwdth,wght%5D.ttf",
         "aa3a9b321f4b0bb2c40203ffbde9af89713227866e0e13f76e5b9eeea727cf88",
+    ),
+    "notosanstamilsupplement": (
+        "NotoSansTamilSupplement-Regular.ttf",
+        "321ef3c69cd8b3859420164820f316f245772ab24a587ac35f484a7e18760071",
     ),
 }
 
@@ -88,8 +93,8 @@ def finish(font, primary, style):
         5: f"Version {VERSION}",
         6: ps_name,
         8: "Tamil Terminal Mono contributors",
-        9: "Based on designs by Aaron Bell and Jelle Bosma - Monotype Design Team",
-        10: "Cascadia Mono with Tamil glyphs adapted from Noto Sans Tamil for Windows Terminal.",
+        9: "Based on designs by Aaron Bell, Jelle Bosma - Monotype Design Team, and Ek Type",
+        10: "Cascadia Mono with Noto Sans Tamil and Noto Sans Tamil Supplement adapted for Windows Terminal.",
         11: PROJECT,
         13: license_text,
         14: "https://openfontlicense.org/open-font-license-official-text/",
@@ -120,7 +125,7 @@ def finish(font, primary, style):
     os2.usMaxContext = maxCtxFont(font)
 
 
-def build_style(mono, tamil, tmp, style, output):
+def build_style(mono, tamil, supplement, tmp, style, output):
     weight = STYLES[style]
     latin = tmp / f"latin-{style}.ttf"
     with TTFont(mono) as font:
@@ -146,10 +151,11 @@ def build_style(mono, tamil, tmp, style, output):
         check=True,
     )
     with TTFont(latin) as primary, Merger().merge([str(latin), str(fitted)]) as result:
-        levels = json.loads(spacing.read_text(encoding="utf-8"))
-        if levels.keys() & set(primary.getGlyphOrder()):
+        names = json.loads(spacing.read_text(encoding="utf-8"))
+        if set(names) & set(primary.getGlyphOrder()):
             raise ValueError("Tamil spacing glyph names overlap the primary font")
-        add_spacing(result, levels)
+        add_spacing(result, names)
+        add_supplement(result, supplement, bold=style == "Bold")
         finish(result, primary, style)
         output.parent.mkdir(parents=True, exist_ok=True)
         result.save(output)
@@ -161,11 +167,19 @@ def build(sources, output_dir, output):
         tmp = Path(directory)
         mono = get_source("cascadiamono", sources, tmp)
         tamil = get_source("notosanstamil", sources, tmp)
+        supplement = get_source("notosanstamilsupplement", sources, tmp)
         if output:
-            build_style(mono, tamil, tmp, "Regular", output)
+            build_style(mono, tamil, supplement, tmp, "Regular", output)
         else:
             for style in STYLES:
-                build_style(mono, tamil, tmp, style, output_dir / f"TamilTerminalMono-{style}.ttf")
+                build_style(
+                    mono,
+                    tamil,
+                    supplement,
+                    tmp,
+                    style,
+                    output_dir / f"TamilTerminalMono-{style}.ttf",
+                )
 
 
 if __name__ == "__main__":
@@ -173,7 +187,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--sources",
         type=Path,
-        help="Directory with cascadiamono.ttf and notosanstamil.ttf for offline builds",
+        help="Offline source directory containing " + ", ".join(f"{key}.ttf" for key in SOURCES),
     )
     location = parser.add_mutually_exclusive_group()
     location.add_argument(

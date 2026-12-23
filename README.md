@@ -4,16 +4,16 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.3.0/TamilTerminalMono-1.3.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.4.0/TamilTerminalMono-1.4.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-Version 1.3.0 makes the pulli in **ண்**, **ன்** and **ள்** easier to see at small sizes. It also keeps wide forms apart in **இப்போது**, improves spacing in **புதுப்பிப்பு** and places the Tamil anusvara **ஂ** above its letter. [Compare 1.2 and 1.3 at two sizes](docs/build.md#spacing-comparison).
+Version 1.4.0 opens up the small spaces inside **ண** and **ண்** and evens out the spacing in words such as **கண்ணன்** and **அரிசி**. Both weights now include 51 Tamil fractions and other historical symbols. Each symbol fits in one column. [Compare 1.3 and 1.4 in Windows Terminal](docs/build.md#spacing-comparison).
 
-பதிப்பு 1.3.0-இல் **ண்**, **ன்**, **ள்** போன்ற மெய்யெழுத்துகளின் புள்ளி சிறிய அளவிலும் தெளிவாகத் தெரியும். **இப்போது**, **புதுப்பிப்பு** போன்ற சொற்களில் எழுத்துகளுக்கு இடையிலான இடைவெளியும் சீராகியுள்ளது.
+பதிப்பு 1.4.0-இல் **ண**, **ண்** போன்ற எழுத்துகளின் உட்பகுதிகள் தெளிவாகத் தெரியும். **கண்ணன்**, **அரிசி** போன்ற சொற்களில் எழுத்துகளுக்கு இடையிலான இடைவெளியும் சீராகியுள்ளது. தமிழ் பின்னங்கள், அளவைக் குறிகள் உள்ளிட்ட 51 கூடுதல் குறியீடுகள் இப்போது தனித்தனி கட்டங்களில் தெரியும்.
 
 ### Regular
 
@@ -53,10 +53,11 @@ If Terminal still shows the old spacing or reports a missing font after an upgra
 
 ## Try it
 
-Paste this line into PowerShell to check the result.
+Paste these lines into PowerShell to check the result.
 
 ```powershell
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 ```
 
 <details>
@@ -81,7 +82,7 @@ In our Windows Terminal tests, explicitly enabling this feature let the renderer
 
 ## What to expect
 
-- Each weight covers 72 Tamil Unicode characters and 348 fitted forms. The text stays Unicode, so copying and searching work as usual.
+- Each weight covers 72 Tamil characters in 348 fitted forms plus the 51 symbols in the [Tamil Supplement](https://www.unicode.org/Public/UCD/latest/charts/nameslist/11fc0/). For intricate historical symbols, try 16 pt or larger. The text stays Unicode, so copying and searching work as usual.
 - The cursor and selection follow the terminal grid. Letter positioning adjusts only the visible ink. Word endings can still have extra space, especially where the terminal splits text by colour, style or script.
 - For the independent vowel **ஔ**, Windows Terminal can allocate two cells to the decomposed spelling **ஔ**. Use **ஔ** (U+0B94) when a single column matters.
 - Tamil spacing works even when code kerning is off. Typing Tamil requires a Tamil input method.
@@ -95,4 +96,10 @@ In our Windows Terminal tests, explicitly enabling this feature let the renderer
 
 ## Credits and license
 
-Tamil Terminal Mono is an independent derivative of [Cascadia Mono](https://github.com/microsoft/cascadia-code) by Microsoft and [Noto Sans Tamil](https://github.com/notofonts/tamil) by the Noto Project Authors. Tamil Cells Regular and Bold served as visual references. Both upstream fonts and this derivative use the [SIL Open Font License 1.1](OFL.txt). Each TTF includes the license and copyright notices.
+Tamil Terminal Mono is an independent derivative of three fonts.
+
+- [Cascadia Mono](https://github.com/microsoft/cascadia-code) by Microsoft, designed by Aaron Bell.
+- [Noto Sans Tamil](https://github.com/notofonts/tamil) by the Noto Project Authors, designed by Jelle Bosma of the Monotype Design Team.
+- [Noto Sans Tamil Supplement](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanstamilsupplement) by the Noto Project Authors, designed by Ek Type. For these 51 symbols only, the build derives Bold by thickening Regular.
+
+Tamil Cells Regular and Bold served as visual references. All three source fonts and this derivative use the [SIL Open Font License 1.1](OFL.txt). Each TTF includes the license and copyright notices.
