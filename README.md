@@ -4,16 +4,16 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.2.0/TamilTerminalMono-1.2.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.3.0/TamilTerminalMono-1.3.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-Version 1.2.0 reduces gaps in words like **புதுப்பிப்பு** and before the period in **எழுதுகிறேன்.** The spacing adjustment stays within half a cell, even in long words. [Compare the two versions](docs/build.md#spacing-comparison).
+Version 1.3.0 makes the pulli in **ண்**, **ன்** and **ள்** easier to see at small sizes. It also keeps wide forms apart in **இப்போது**, improves spacing in **புதுப்பிப்பு** and places the Tamil anusvara **ஂ** above its letter. [Compare 1.2 and 1.3 at two sizes](docs/build.md#spacing-comparison).
 
-பதிப்பு 1.2.0-இல் **புதுப்பிப்பு** போன்ற சொற்களில் எழுத்துகளுக்கு இடையே உள்ள இடைவெளி சீராக இருக்கும். **எழுதுகிறேன்.** போன்ற சொற்களுக்கும் முற்றுப்புள்ளிக்கும் இடையிலான இடைவெளியும் குறைந்துள்ளது.
+பதிப்பு 1.3.0-இல் **ண்**, **ன்**, **ள்** போன்ற மெய்யெழுத்துகளின் புள்ளி சிறிய அளவிலும் தெளிவாகத் தெரியும். **இப்போது**, **புதுப்பிப்பு** போன்ற சொற்களில் எழுத்துகளுக்கு இடையிலான இடைவெளியும் சீராகியுள்ளது.
 
 ### Regular
 
@@ -56,7 +56,7 @@ If Terminal still shows the old spacing or reports a missing font after an upgra
 Paste this line into PowerShell to check the result.
 
 ```powershell
-Write-Output "வணக்கம், உலகம்! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
 ```
 
 <details>
@@ -83,6 +83,7 @@ In our Windows Terminal tests, explicitly enabling this feature let the renderer
 
 - Each weight covers 72 Tamil Unicode characters and 348 fitted forms. The text stays Unicode, so copying and searching work as usual.
 - The cursor and selection follow the terminal grid. Letter positioning adjusts only the visible ink. Word endings can still have extra space, especially where the terminal splits text by colour, style or script.
+- For the independent vowel **ஔ**, Windows Terminal can allocate two cells to the decomposed spelling **ஔ**. Use **ஔ** (U+0B94) when a single column matters.
 - Tamil spacing works even when code kerning is off. Typing Tamil requires a Tamil input method.
 - Tested with Windows Terminal. Other applications may shape or measure Tamil differently. To switch back, select your previous font in the same settings.
 
@@ -94,4 +95,4 @@ In our Windows Terminal tests, explicitly enabling this feature let the renderer
 
 ## Credits and license
 
-Tamil Terminal Mono is an independent derivative of [Cascadia Mono](https://github.com/microsoft/cascadia-code) by Microsoft and [Noto Sans Tamil](https://github.com/notofonts/tamil) by the Noto Project Authors. Tamil Cells Regular and Bold served as visual references for version 1.1. Both upstream fonts and this derivative use the [SIL Open Font License 1.1](OFL.txt). Each TTF includes the license and copyright notices.
+Tamil Terminal Mono is an independent derivative of [Cascadia Mono](https://github.com/microsoft/cascadia-code) by Microsoft and [Noto Sans Tamil](https://github.com/notofonts/tamil) by the Noto Project Authors. Tamil Cells Regular and Bold served as visual references. Both upstream fonts and this derivative use the [SIL Open Font License 1.1](OFL.txt). Each TTF includes the license and copyright notices.

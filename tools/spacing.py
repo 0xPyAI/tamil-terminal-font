@@ -6,11 +6,15 @@ from fontTools.otlLib import builder as otl
 from fontTools.ttLib.tables import otTables as ot
 
 STEP = 40
-# Centre the form, then bring its neighbours closer on either side.
-# Each 40-unit step moves the next three letters by 20, 8 and 3 units.
-HALF = STEP // 2
-NEIGHBOURS = (HALF, 8, 3)
-CLOSING = ".,?!:;'”’…\")]}"
+# Leave slightly more space on the left, so the right edge of a word
+# stays close to punctuation even when Terminal shapes it separately.
+LEFT = 22
+RIGHT = STEP - LEFT
+NEIGHBOURS = (RIGHT, 7, 3)
+NARROW = ".,!:;'’।"
+CLOSING = NARROW + '?…”")]}॥'
+INSET = 240
+MAX_MARKS = 4
 
 
 def add_spacing(font, levels):
@@ -25,10 +29,10 @@ def add_spacing(font, levels):
     lookups = gpos.LookupList.Lookup
     gmap = font.getReverseGlyphMap()
     cmap = font.getBestCmap()
-    # The worst case is a closing mark after a run of the narrowest
-    # syllables. Keep every placement within half a cell of its origin.
+    # Reserve room for the additional inset of a narrow closing mark.
+    # Even a run of the narrowest forms stays within half a cell.
     cell = font["hmtx"][cmap[ord("0")]][0]
-    limit = (cell // 2) // (HALF + sum(NEIGHBOURS))
+    limit = (cell // 2 - INSET) // (max(LEFT, RIGHT) + sum(NEIGHBOURS))
     levels = {name: min(value, limit) for name, value in levels.items()}
     forms = otl.buildCoverage(list(levels), gmap)
     endings = otl.buildCoverage([cmap[ord(ch)] for ch in CLOSING], gmap)
@@ -61,11 +65,13 @@ def add_spacing(font, levels):
         return sub
 
     bearings = {
-        name: otl.buildValue({"XPlacement": level * HALF})
+        name: otl.buildValue({"XPlacement": level * LEFT})
         for name, level in levels.items()
         if level
     }
-    chain = [add(otl.buildLookup(otl.buildSinglePos(bearings, gmap)))]
+    chain = []
+    if bearings:
+        chain.append(add(otl.buildLookup(otl.buildSinglePos(bearings, gmap))))
     for bit in range(max(levels.values()).bit_length()):
         step = 1 << bit
         matches = [g for g, value in levels.items() if value & step]
@@ -80,13 +86,23 @@ def add_spacing(font, levels):
 
         # A closing mark follows the last letter's right edge, including
         # its own shift. Match up to four marks (e.g. ...") as one group.
-        for distance, weight in enumerate((HALF, *NEIGHBOURS)):
+        for distance, weight in enumerate((RIGHT, *NEIGHBOURS)):
             back = [forms] * distance + [source]
             rules = [
-                context([endings] * count + back, endings, -weight * step) for count in range(4)
+                context([endings] * count + back, endings, -weight * step)
+                for count in range(MAX_MARKS)
             ]
             chain.append(add(otl.buildLookup(rules)))
 
+    # A monospaced period has a much larger left bearing than a question
+    # mark. Use the first mark to decide the inset for the entire group.
+    narrow = otl.buildCoverage([cmap[ord(ch)] for ch in NARROW], gmap)
+    rules = [context([forms], narrow, -INSET)]
+    rules.extend(
+        context([endings] * count + [narrow, forms], endings, -INSET)
+        for count in range(MAX_MARKS - 1)
+    )
+    chain.append(add(otl.buildLookup(rules)))
     gpos.LookupList.LookupCount = len(lookups)
     # Indic shaping applies dist even when kerning is disabled for code.
     features = [f.Feature for f in gpos.FeatureList.FeatureRecord if f.FeatureTag == "dist"]

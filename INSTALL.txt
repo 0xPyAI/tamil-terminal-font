@@ -1,4 +1,4 @@
-Tamil Terminal Mono 1.2.0
+Tamil Terminal Mono 1.3.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Windows installation
@@ -36,7 +36,7 @@ Terminal Mono எழுத்துருவை நீக்கிவிட்�
 
 Try this in PowerShell / PowerShell-இல் இதை முயற்சி செய்யவும்
 
-Write-Output "வணக்கம், உலகம்! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
 
 The font changes the display of text. To type Tamil, add a Tamil input method.
 The terminal grid can leave extra space at word endings or before punctuation.

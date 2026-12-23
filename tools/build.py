@@ -18,8 +18,8 @@ from spacing import add_spacing
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.2.0"
-VERSION = "1.200"  # TrueType version, shared by both styles.
+RELEASE = "1.3.0"
+VERSION = "1.300"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"

@@ -18,12 +18,17 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.instancer import instantiateVariableFont
+from marks import fit_anusvara, fit_pulli, position_anusvara
 from spacing import STEP
 
 SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
 WEIGHT = int(sys.argv[5])
 WIDTH = 62.5
 NORMAL_WIDTH = 100
+DANDAS = (0x0964, 0x0965)
+# Keep U+200D with the system shaper. DirectWrite can add an unwanted
+# dotted circle when a Tamil run ends with an explicit zero-width joiner.
+INVISIBLE = (0x200B, 0x200C)
 primary = TTFont(CASCADIA)
 UPEM = primary["head"].unitsPerEm
 CELL = primary["hmtx"][primary.getBestCmap()[ord("0")]][0]
@@ -39,7 +44,11 @@ SCALE = CELL / 600
 LIFT = 88
 BOTTOM = 432
 DESCENT_SCALE = (BOTTOM + LIFT) / 323
-EDGE = 16
+# At 9.5 pt / 96 dpi Terminal rounds 7.42 px down to 7, losing just over
+# 68 units per cell. Leave clearance for that loss on multi-cell forms too.
+EDGE = 72
+RESERVE = 24
+MAX_WEIGHT = 760
 
 # Positions in the normal-width Noto drawing where we can lengthen a
 # horizontal stroke without widening a stem or the loop of a vowel sign.
@@ -108,8 +117,7 @@ def outline(name, text, weight, width):
         pen.replay(TransformPen(recording, (1, 0, 0, 1, x, y)))
     extra = 0
     if text in GUIDES and width == NORMAL_WIDTH:
-        # Close three quarters of the shortfall to a 1.8-cell drawing.
-        extra = round(max(0, 1.8 * CELL / SCALE - advance) * 0.75)
+        extra = round(max(0, (2 * CELL - RESERVE) / SCALE - advance))
         recording.value = [
             (op, tuple(None if p is None else (extend(*p, text, extra), p[1]) for p in points))
             for op, points in recording.value
@@ -122,7 +130,7 @@ def outline(name, text, weight, width):
 
 def design_width(text, cells):
     """Use Noto's wider drawings when a condensed syllable underfills its cells."""
-    if cells < 2:
+    if not text or not cells or text.isdecimal():
         return WIDTH
 
     def measure(width):
@@ -131,7 +139,7 @@ def design_width(text, cells):
 
     target = cells * CELL / SCALE
     narrow = measure(WIDTH)
-    if (target - narrow) * SCALE <= 60:
+    if (target - narrow) * SCALE <= RESERVE:
         return WIDTH
     normal = measure(NORMAL_WIDTH)
     if normal <= narrow:
@@ -141,12 +149,11 @@ def design_width(text, cells):
     return round(WIDTH + (NORMAL_WIDTH - WIDTH) * fraction, 1)
 
 
-def fitted_width(advance, bounds, components, cells):
+def fitted_width(natural, bounds, components, advance, room):
     """Preserve the unscaled design until the ink would exceed its cells."""
     left, _, right, _ = bounds
-    if components > 1:
-        return min(SCALE, cells * CELL / advance, (cells * CELL - 48) / (right - left))
-    return min(SCALE, (cells * CELL - 120) / (right - left))
+    scale = min(SCALE, room / (right - left))
+    return min(scale, advance / natural) if components > 1 else scale
 
 
 def fit(name, text, cells):
@@ -160,22 +167,33 @@ def fit(name, text, cells):
     sx = SCALE
     offset = 0.0
     if cells:
-        sx = fitted_width(natural, bounds, parts, cells)
-        # A very wide form needs heavier stems to survive horizontal compression.
+        room = advance - EDGE - cells * EDGE
+        sx = fitted_width(natural, bounds, parts, advance, room)
+        # Compensate for horizontal compression without filling in the
+        # counters of dense letters such as ண and ஹ in Bold.
         if sx < SCALE * 0.95:
             extra = round(180 * (SCALE / sx - 1) / 5) * 5
             rec, natural, bounds, parts, extension = outline(
-                name, text, min(900, WEIGHT + extra), width
+                name, text, min(MAX_WEIGHT, WEIGHT + extra), width
             )
-            sx = fitted_width(natural, bounds, parts, cells)
+            sx = fitted_width(natural, bounds, parts, advance, room)
         left, _, right, _ = bounds
+        # If the widest drawing still falls short, expand the ink only.
+        # Preserve its original bearings and never stretch guided forms.
+        spare = advance - RESERVE - natural * SCALE
+        if cells >= 2 and sx == SCALE and spare > 0 and text not in GUIDES:
+            ink = right - left
+            gain = min(ink * SCALE * 0.18, spare, max(0, room - ink * SCALE))
+            sx += gain / ink
+            offset -= left * gain / ink
+            natural += gain / SCALE
         # Split the remaining space in proportion to the original side bearings.
         if natural * SCALE > advance or sx < SCALE:
             fraction = max(0, left) / max(1, max(0, left) + max(0, natural - right))
             offset = (advance - (right - left) * sx) * fraction - left * sx
         # Keep ink inside both edges, including signs drawn at negative offsets.
-        offset = min(advance - EDGE - right * sx, max(EDGE - left * sx, offset))
-        if text and text.isdecimal():
+        offset = min(advance - cells * EDGE - right * sx, max(EDGE - left * sx, offset))
+        if (text and text.isdecimal()) or name in dandas:
             offset = (advance - (right - left) * sx) / 2 - left * sx
     pen = TTGlyphPen(None)
     mapped = RecordingPen()
@@ -194,7 +212,7 @@ opts.name_IDs, opts.name_languages, opts.layout_features = ["*"], ["*"], ["*"]
 opts.glyph_names = True
 opts.notdef_outline = True
 sub = subset.Subsetter(opts)
-sub.populate(unicodes=list(range(0x0B80, 0x0C00)) + [0x25CC])
+sub.populate(unicodes=[*range(0x0B80, 0x0C00), *DANDAS, *INVISIBLE, 0x25CC])
 sub.subset(font)
 scale_upem(font, UPEM)
 stage = BytesIO()
@@ -202,6 +220,8 @@ font.save(stage)
 font = TTFont(stage)
 order = list(font.getGlyphOrder())
 cmap = font.getBestCmap()
+dandas = {cmap[c] for c in DANDAS}
+invisible = {cmap[c] for c in INVISIBLE}
 stage_hb = hb.Font(hb.Face(stage.getvalue()))
 consonants = [
     chr(c) for c in range(0x0B95, 0x0BBA) if c in cmap and unicodedata.category(chr(c)) == "Lo"
@@ -234,6 +254,12 @@ spacing = {}
 new_names = list(ligatures.values())
 for name in order + new_names:
     text = texts.get(name)
+    if name in invisible:
+        # The source has diagnostic outlines for otherwise invisible controls.
+        glyf[name] = TTGlyphPen(None).glyph()
+        hmtx[name] = (0, 0)
+        xform[name] = (SOURCE_SCALE, 0, None, 0)
+        continue
     cells = cell_count(text) if text else int(hmtx[name][0] != 0)
     glyph, xform[name], natural = fit(name, text, cells)
     glyf[name] = glyph
@@ -242,9 +268,18 @@ for name in order + new_names:
     hmtx[name] = (advance, getattr(glyph, "xMin", 0))
     if text and not text.isdecimal():
         # Rounding cannot move the next letter into a wide pulli or vowel sign.
-        gap = max(0, advance - glyph.xMax - EDGE)
+        gap = max(0, advance - glyph.xMax - cells * EDGE)
         spacing[name] = min(round((advance - natural) / STEP), gap // STEP)
 
+mark = glyf[cmap[0x0BCD]]
+for name, text in texts.items():
+    if text.endswith("்"):
+        fit_pulli(glyf[name], mark)
+        glyf[name].recalcBounds(glyf)
+
+combined = fit_anusvara(font, ligatures, CELL)
+new_names.append(combined)
+spacing[combined] = 0
 font.setGlyphOrder(order + new_names)
 glyf.glyphOrder = order + new_names
 gdef = font["GDEF"].table
@@ -323,6 +358,7 @@ for lookup in font["GPOS"].table.LookupList.Lookup:
         elif kind not in (7, 8):
             raise ValueError(f"unexpected GPOS lookup type {kind}")
 
+position_anusvara(font, texts, CELL)
 for attr in ("ascent", "descent", "lineGap"):
     setattr(font["hhea"], attr, getattr(primary["hhea"], attr))
 for attr in ("sTypoAscender", "sTypoDescender", "sTypoLineGap", "usWinAscent", "usWinDescent"):
