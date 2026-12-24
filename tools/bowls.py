@@ -84,7 +84,7 @@ def lower_outline(points, flags):
     return pen, width, (left + right) / 2, (bottom + top) / 2
 
 
-def draw_lower(points, flags, bold):
+def draw_lower(points, flags, bold, text):
     pen, span, cx, cy = lower_outline(points, flags)
     if bold:
         width = min(span - 124, 205)
@@ -96,6 +96,9 @@ def draw_lower(points, flags, bold):
         else:
             dx, dy, height = 10, 22 if span < 380 else -25, 363
     dx = min(dx, (span - width) / 2 - 44)
+    if text == "லொ" and not bold:
+        # Keep the outer wall of the loop visible as the base widens.
+        dx -= 8
     oval(pen, cx + dx, cy + dy, width, height, 0.485)
     return pen.glyph()
 
@@ -123,7 +126,7 @@ def fit_bowls(glyph, text, bold):
                 for i, point in enumerate(points, start):
                     glyph.coordinates[i] = point
             elif points[-4][0] - points[4][0] < (470 if bold else 431):
-                drawing = draw_lower(points, glyph.flags[start : end + 1], bold)
+                drawing = draw_lower(points, glyph.flags[start : end + 1], bold, text)
                 replace_contours(glyph, index, index + 1, drawing)
             return
         start = end + 1

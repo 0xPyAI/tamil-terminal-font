@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uharfbuzz as hb
 from bowls import fit_bowls
-from compact import UNIT
+from compact import BALANCED, COMPACT, LEVELS
 from fontTools import subset
 from fontTools.otlLib import builder as otl
 from fontTools.pens.boundsPen import BoundsPen
@@ -23,7 +23,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from grantha import fit_grantha
 from marks import fit_anusvara, fit_pulli, position_anusvara
 from nasals import fit_nasal
-from signs import fit_signs
+from signs import fit_signs, widen_base
 from spacing import EDGE, MAX_SPARE
 from vowels import fit_independent_vowel, fit_long_i
 
@@ -31,7 +31,7 @@ SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
 WEIGHT = int(sys.argv[5])
 WIDTH = 62.5
 NORMAL_WIDTH = 100
-COMPACT_WIDTH = 82
+COMPACT_WIDTH = 74
 DANDAS = (0x0964, 0x0965)
 # Keep U+200D with the system shaper. DirectWrite can add an unwanted
 # dotted circle when a Tamil run ends with an explicit zero-width joiner.
@@ -199,22 +199,17 @@ def balance_strokes(rec, name, text, width, bounds, sx):
     return result
 
 
-def compact_drawing(text, glyph):
-    """Restore more natural proportions to the most stretched two-cell forms."""
-    if len(text) != 2 or text[-1] not in "ிுூ" or text == "ஞு":
-        # In Bold the two parts of ஞு would touch during interpolation.
-        return None
-    # Use the same classes for both weights. Measure the source before
-    # extending bars. Each 60-unit shortfall below 1,120 source units
-    # removes 96 output units, capped at 672 so the grid is still legible.
-    face, _ = design(400, COMPACT_WIDTH)
-    natural = sum(p.x_advance for _, p in shape(face, text))
-    level = min(7, round((1120 - natural) / 60))
-    if level <= 0:
-        return None
+def narrow_drawing(text, glyph, shrink):
+    """Refit the strokes to the new width before interpolating the masters."""
+    width = glyph.xMax - glyph.xMin
+    if text == "ஜி" and WEIGHT == 700:
+        # The replacement bowls in grantha.py have a different point order.
+        center = (glyph.xMin + glyph.xMax) / 2
+        return [
+            round(center + (x - center) * (width - shrink) / width) for x, _ in glyph.coordinates
+        ]
     rec, _, bounds, _, _ = outline(None, text, WEIGHT, COMPACT_WIDTH)
-    shrink = level * UNIT
-    scale = (glyph.xMax - glyph.xMin - shrink) / (bounds[2] - bounds[0])
+    scale = (width - shrink) / (bounds[2] - bounds[0])
     rec = balance_strokes(rec, None, text, COMPACT_WIDTH, bounds, scale)
     offset = glyph.xMin + shrink / 2 - bounds[0] * scale
     pen = TTGlyphPen(None)
@@ -222,9 +217,47 @@ def compact_drawing(text, glyph):
     alternate = pen.glyph()
     if alternate.flags != glyph.flags or alternate.endPtsOfContours != glyph.endPtsOfContours:
         raise ValueError(f"Incompatible compact contours for {text}")
-    # Keep the original y coordinates, including fitted descenders.
-    pairs = zip(glyph.coordinates, alternate.coordinates, strict=True)
-    return level, [x1 - x0 for (x0, _), (x1, _) in pairs]
+    xs = [x for x, _ in alternate.coordinates]
+    if text == "டூ" and WEIGHT == 400:
+        # As the long-u loop narrows, strengthen the inside of its right
+        # wall. Keep the join and the outer edge of the arch stationary.
+        if alternate.endPtsOfContours != [90, 94]:
+            raise ValueError("Unexpected long-u loop in டூ")
+        start = max(xs) - 352
+        for i in range(36, 52):
+            xs[i] -= round(min(20, max(0, (xs[i] - start) / 10)))
+    return xs
+
+
+def compact_drawing(text, glyph):
+    """Install the middle drawing and return horizontal deltas to both ends."""
+    level = LEVELS[text]
+    wide = [x for x, _ in glyph.coordinates]
+    balanced = narrow_drawing(text, glyph, level * BALANCED)
+    compact = narrow_drawing(text, glyph, level * COMPACT)
+    for i, x in enumerate(balanced):
+        glyph.coordinates[i] = x, glyph.coordinates[i][1]
+
+    def shifts(master):
+        return [x - default for x, default in zip(master, balanced, strict=True)]
+
+    return level, shifts(wide), shifts(compact)
+
+
+def raise_body(glyph, text, widened):
+    """Lift the shoulders of short, open shapes without moving their baseline."""
+    if widened:
+        indices = widened
+    elif text in LEVELS or (text[0] in "டமயபர" and text[1:] in ("", "ா", "்")):
+        indices = range(len(glyph.coordinates))
+    else:
+        return
+    # Taper the lift above the body. Leave descenders and high marks alone.
+    for i in indices:
+        x, y = glyph.coordinates[i]
+        if LIFT < y < 1450:
+            strength = min((y - LIFT) / (1196 - LIFT), (1450 - y) / (1450 - 1196))
+            glyph.coordinates[i] = x, round(y + 40 * strength)
 
 
 def widen_stems(glyph, text):
@@ -352,17 +385,20 @@ for name in order + new_names:
         fit_grantha(glyph, text, WEIGHT == 700)
         fit_signs(glyph, text, WEIGHT == 700)
         fit_bowls(glyph, text, WEIGHT == 700)
+        widened = widen_base(glyph, text, WEIGHT == 700)
+        raise_body(glyph, text, widened)
     glyf[name] = glyph
     glyph.recalcBounds(glyf)
     if text in ("ட", "ட்", "ப", "ப்", "ர", "ர்"):
         widen_stems(glyph, text)
         glyph.recalcBounds(glyf)
+    if text in LEVELS:
+        compact[name] = compact_drawing(text, glyph)
+        glyph.recalcBounds(glyf)
     advance = cells * CELL
     hmtx[name] = (advance, getattr(glyph, "xMin", 0))
     if text and not text.isdecimal():
         spacing.append(name)
-        if cells == 2 and (drawing := compact_drawing(text, glyph)):
-            compact[name] = drawing
 
 mark = glyf[cmap[0x0BCD]]
 for name, text in texts.items():

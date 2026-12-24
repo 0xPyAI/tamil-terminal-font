@@ -20,8 +20,8 @@ from supplement import add_supplement
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.6.0"
-VERSION = "1.600"  # TrueType version, shared by both styles.
+RELEASE = "1.7.0"
+VERSION = "1.700"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"
@@ -156,7 +156,7 @@ def build_style(mono, tamil, supplement, tmp, style, output):
         names, drawings = layout["forms"], layout["compact"]
         if set(names) & set(primary.getGlyphOrder()):
             raise ValueError("Tamil spacing glyph names overlap the primary font")
-        add_spacing(result, names, {name: level for name, (level, _) in drawings.items()})
+        add_spacing(result, names, drawings)
         add_supplement(result, supplement, bold=style == "Bold")
         finish(result, primary, style)
         add_axis(result, style, drawings)

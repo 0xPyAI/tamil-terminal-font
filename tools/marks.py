@@ -64,9 +64,13 @@ def fit_anusvara(font, ligatures, cell):
     return name
 
 
-def ring_position(glyph, width, preferred):
+def ring_position(glyph, width, preferred, shifts=None):
     """Select the open side of a vowel loop, or use the original anchor."""
-    upper = [x for x, y in glyph.coordinates if y > RING_BOTTOM - 90]
+    upper = [
+        x + (shifts[i] if shifts else 0)
+        for i, (x, y) in enumerate(glyph.coordinates)
+        if y > RING_BOTTOM - 90
+    ]
     if not upper:
         return preferred
     left, right = min(upper), width - max(upper)
@@ -118,8 +122,28 @@ def position_anusvara(font, texts, cell):
         raise ValueError("Missing Tamil above-base mark lookup")
 
 
-def vary_anusvara(font, approach, device):
-    """Keep the ring over டு and டூ clear of the preceding letter as it moves in."""
+def ring_masters(glyph, width, preferred, wide, narrow):
+    # Where the sign has an arch, centre the ring in the available space
+    # in each drawing. The smallest space occurs in the wide டு and டூ.
+    masters = (None, wide, narrow)
+    if any(y > RING_BOTTOM - 90 for _, y in glyph.coordinates):
+        return [ring_position(glyph, width, width // 2, shifts) for shifts in masters]
+
+    # With no arch, the source anchor refers to the original wide ink.
+    # Preserve its relative position on the consonant as that ink narrows.
+    def span(shifts):
+        xs = [p[0] + dx for p, dx in zip(glyph.coordinates, shifts, strict=True)]
+        return min(xs), max(xs)
+
+    left, right = span(wide)
+    t = (preferred - left) / (right - left)
+    default = round(glyph.xMin + t * (glyph.xMax - glyph.xMin))
+    left, right = span(narrow)
+    return default, preferred, round(left + t * (right - left))
+
+
+def vary_anusvara(font, compact, device):
+    """Keep the ring in the space above the base as the vowel arch moves."""
     ring = font.getBestCmap()[0x0B82]
     for lookup in font["GPOS"].table.LookupList.Lookup:
         if lookup.LookupType != 4:
@@ -129,9 +153,12 @@ def vary_anusvara(font, approach, device):
                 continue
             bases = zip(sub.BaseCoverage.glyphs, sub.BaseArray.BaseRecord, strict=True)
             for name, record in bases:
-                shift = approach.get(name, 0)
+                if name not in compact:
+                    continue
+                _, wide, narrow = compact[name]
+                glyph = font["glyf"][name]
+                width = font["hmtx"][name][0]
                 anchor = record.BaseAnchor[0]
-                if shift and anchor.XCoordinate - RING_WIDTH // 2 < shift + RING_WIDTH // 4:
-                    record.BaseAnchor[0] = otl.buildAnchor(
-                        anchor.XCoordinate, anchor.YCoordinate, deviceX=device(shift)
-                    )
+                x, x0, x100 = ring_masters(glyph, width, anchor.XCoordinate, wide, narrow)
+                adjustment = device(x0 - x, x100 - x) if x0 != x or x100 != x else None
+                record.BaseAnchor[0] = otl.buildAnchor(x, anchor.YCoordinate, deviceX=adjustment)

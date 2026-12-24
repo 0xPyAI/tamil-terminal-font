@@ -98,7 +98,10 @@ def draw_e(points, long, bold):
         (right, cy - 0.224 * height), (cx + 0.451 * radius, bottom), (cx - w * 0.024, bottom)
     )
     p.closePath()
-    if narrow and not long:
+    if narrow and long and bold:
+        # Give the outside wall of the lower bowl of ஹோ a little more ink.
+        oval(p, cx - 6, cy, inner, opening)
+    elif narrow and not long:
         oval(p, cx + 9, cy - 7, 187, opening)
     else:
         oval(p, cx, cy, inner, opening)
@@ -234,3 +237,58 @@ def fit_signs(glyph, text, bold):
             raise ValueError(f"Unexpected au length mark for {text}")
         drawing = draw_au(glyph.coordinates[-58:], bold, text == "ஔ")
         replace_contours(glyph, len(ends) - 2, len(ends), drawing)
+
+
+def widen_base(glyph, text, bold):
+    """Recover room for the consonant and return its body for height fitting."""
+    if len(text) != 2 or text[-1] not in "ெேைொோௌ":
+        return
+    sign = text[-1]
+    # The leading sign has one or two counters. The trailing sign is
+    # either the ten-point aa bar or the two contours of the au mark.
+    before = 2 if sign in "ெொௌ" else 3
+    after = 2 if sign == "ௌ" else 1 if sign in "ொோ" else 0
+    ends, points = glyph.endPtsOfContours, glyph.coordinates
+    start, stop = ends[before - 1] + 1, ends[-after - 1] + 1
+    xs = [x for x, _ in points[start:stop]]
+    lo, hi = min(xs), max(xs)
+    width = hi - lo
+    straight = text[0] in "டபர"
+    target = 1000 if straight else 1056
+    limit = min(int(width * 0.24), target - width)
+    # Smaller shifts can disturb the counters of already dense bases.
+    threshold = 1 if straight else 40
+    if limit < threshold:
+        return
+
+    def spare(gap):
+        room = max(0, gap - 96)
+        return room if straight else round(0.8 * room)
+
+    left = spare(lo - max(x for x, _ in points[:start]))
+    right = spare(min(x for x, _ in points[stop:]) - hi) if after else 0
+    trim = 0
+    if sign in "ொோ":
+        if len(points) - stop != 10:
+            raise ValueError(f"Unexpected aa bar in {text}")
+        bar = points[stop + 2][0] - points[stop][0]
+        trim = max(0, min(limit - left - right, bar - (471 if bold else 430)))
+        right += trim
+
+    gain = min(limit, left + right)
+    if gain < threshold:
+        return
+    if trim:
+        # Shorten the top bar mainly at the open ends. Move the two
+        # uprights in pairs so their edges stay straight and parallel.
+        mid, inset = round(trim * 0.64), round(trim * 0.12)
+        shifts = (trim, 0, mid - inset, mid, trim - inset)
+        for i in range(stop, stop + 10):
+            x, y = points[i]
+            points[i] = x + shifts[(i - stop) // 2], y
+    left = round(gain * left / (left + right))
+    for i in range(start, stop):
+        x, y = points[i]
+        points[i] = x - left + round((x - lo) * gain / width), y
+    # The aa bar should rise with the base. Leave the au loop alone.
+    return range(start, stop if sign == "ௌ" else len(points))

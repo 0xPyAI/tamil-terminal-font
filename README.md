@@ -4,16 +4,16 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.6.0/TamilTerminalMono-1.6.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.7.0/TamilTerminalMono-1.7.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-**Version 1.6.0** makes the small loops in **சென்னை**, **கோவில்** and **கண்ணன்** easier to see, especially in Bold. English text and terminal columns stay in place. [Compare 1.5 and 1.6 in Windows Terminal](docs/build.md#reading-tamil-at-small-sizes).
+**Version 1.7.0** narrows 43 stretched forms, including **பு**, **டி** and **மி**. In syllables such as **மொ** and **கோ**, the consonant gets more room between the vowel marks. English text, cursor positions and column widths stay the same. [Compare 1.6 and 1.7 at 12 pt](docs/build.md#letter-proportions).
 
-**பதிப்பு 1.6.0** · சிறிய எழுத்தளவிலும் **சென்னை**, **கோவில்**, **கண்ணன்** போன்ற சொற்களில் உள்ள சுழிகள் தெளிவாகத் தெரியும். குறிப்பாகத் தடிமனான எழுத்துகளைப் படிப்பது எளிது. ஆங்கில எழுத்துகளின் அகலமும் திரையில் ஒவ்வொரு எழுத்துக்கும் ஒதுக்கப்படும் இடமும் மாறாது.
+**பதிப்பு 1.7.0** · மிக அகலமாகத் தெரிந்த **பு**, **டி**, **மி** உள்ளிட்ட 43 வடிவங்களின் அகலம் குறைக்கப்பட்டுள்ளது. **மொ**, **கோ** போன்ற எழுத்துகளில் நடுவிலுள்ள மெய்யெழுத்துக்கு இப்போது கூடுதல் இடம் கிடைக்கிறது. ஆங்கில எழுத்துகளின் அகலமும் சுட்டியின் இடமும் மாறாது.
 
 **Try it before installing.** Extract the ZIP and open **Preview.html** in your browser. Type your own text to compare Regular and Bold, change the size and try [narrower Tamil letters](#tamil-width). The preview works offline. It leaves your Terminal settings unchanged.
 
@@ -68,20 +68,20 @@ Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 
 ## Tamil width
 
-The default fits letters closely to the grid. For narrower shapes, try **50** on the optional `TAML` axis. In Windows Terminal's `settings.json`, merge the `axes` entry into the existing `font` object for one profile or for `profiles.defaults`. Keep your other settings.
+Both weights use **50** by default. For wider letters like those in 1.6, use **0**. For narrower letters, try **75**. In Windows Terminal's `settings.json`, merge the `axes` entry into the existing `font` object for one profile or for `profiles.defaults`. Keep your other settings.
 
 ```json
 {
   "font": {
     "face": "Tamil Terminal Mono",
-    "axes": { "TAML": 50 }
+    "axes": { "TAML": 75 }
   }
 }
 ```
 
-The range is **0–100** in both weights. At 100 the ink in **பு** is about a third narrower. It still occupies two columns, so a higher value can leave more space between letters. Remove `TAML` or set it to `0` to restore the default. [See the three settings side by side](docs/build.md#tamil-width).
+The range is **0–100**. The ink in **பு** is about 28% narrower at 50 than at 0. It still occupies two columns, so a higher value can leave more space between letters. To restore the default, remove `TAML` or set it to `50`. [Compare 0, 50 and 100](docs/build.md#tamil-width).
 
-**தமிழ் எழுத்துகளின் அகலம்** · **பு**, **டி** போன்ற எழுத்துகள் அகலமாகத் தெரிந்தால், `settings.json` கோப்பில் `font.axes` பகுதியில் `"TAML": 50` எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல் 100 வரை அமைக்கலாம். எழுத்து குறுகினாலும் அதற்கு ஒதுக்கப்பட்ட இடம் மாறாது. அதனால் எழுத்துகளுக்கு இடையே கூடுதல் இடைவெளி தெரியலாம். பழைய அகலத்துக்குத் திரும்ப `TAML` மதிப்பை `0` என அமைக்கவும்.
+**தமிழ் எழுத்துகளின் அகலம்** · இயல்பான மதிப்பு **50**. பழைய அகலத்துக்கு **0** என அமைக்கவும். **பு**, **டி** போன்ற எழுத்துகள் இன்னும் குறுகலாகத் தெரிய, `settings.json` கோப்பில் `font.axes` பகுதியில் `"TAML": 75` எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல் 100 வரை அமைக்கலாம். எழுத்து குறுகினாலும் அதற்கு ஒதுக்கப்பட்ட இடம் மாறாது. அதனால் எழுத்துகளுக்கு இடையே கூடுதல் இடைவெளி தெரியலாம்.
 
 <details>
 <summary>Optional punctuation setting in settings.json · நிறுத்தக்குறிகளுக்கான விருப்ப அமைப்பு</summary>

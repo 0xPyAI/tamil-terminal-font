@@ -1,4 +1,4 @@
-Tamil Terminal Mono 1.6.0
+Tamil Terminal Mono 1.7.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Try it offline / எழுத்துரு முன்னோட்டம்
@@ -62,25 +62,26 @@ The terminal grid can leave extra space at word endings or before punctuation.
 
 Optional Tamil width / தமிழ் எழுத்துகளின் அகலம்
 
-To make forms such as பு and டி narrower, try adding "TAML": 50 to font.axes
+To make forms such as பு and டி narrower, try adding "TAML": 75 to font.axes
 in your Windows Terminal profile in settings.json. Merge the setting into
 the existing font object. Keep your other settings.
 
 {
   "font": {
     "face": "Tamil Terminal Mono",
-    "axes": { "TAML": 50 }
+    "axes": { "TAML": 75 }
   }
 }
 
-Both weights accept 0 to 100. English stays unchanged. Narrower letters
-use the same columns and can leave more space between them. Remove TAML or
-set it to 0 to restore the default.
+Both weights accept 0 to 100. For the wider forms from 1.6, use 0.
+Narrower letters use the same columns and can leave more space between
+them. English stays unchanged. Remove TAML or set it to 50 to restore the
+default.
 
 பு, டி போன்ற எழுத்துகளின் அகலத்தைக் குறைக்க settings.json கோப்பில்
-font.axes பகுதியில் "TAML": 50 எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல்
+font.axes பகுதியில் "TAML": 75 எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல்
 100 வரை அமைக்கலாம். எழுத்துகளுக்கு இடையே கூடுதல் இடைவெளி தெரியலாம்.
-பழைய அகலத்துக்குத் திரும்ப TAML மதிப்பை 0 என அமைக்கவும்.
+இயல்பான மதிப்பு 50. பழைய அகலத்துக்குத் திரும்ப 0 என அமைக்கவும்.
 
 Optional punctuation setting / நிறுத்தக்குறிகளுக்கான விருப்ப அமைப்பு
 

@@ -17,7 +17,7 @@
   font-weight: 700;
 }
 * { box-sizing: border-box }
-:root { --ink:#192b2c; --muted:#506566; --green:#116651; --line:#ced6d0; --size:26px; --width:0 }
+:root { --ink:#192b2c; --muted:#506566; --green:#116651; --line:#ced6d0; --size:26px; --width:50 }
 body { margin:0; background:#f5f5ef; color:var(--ink); font:16px/1.55 "Segoe UI", "Nirmala UI", sans-serif }
 body:lang(ta) { line-height:1.8; font-size:15px }
 main { max-width:1056px; margin:0 auto; padding:clamp(18px,4vw,48px) clamp(16px,4vw,40px) }
@@ -82,7 +82,7 @@ pre { overflow:auto; background:#e4eae4; color:#203536; padding:18px; font:15px/
       <div class="logo" lang="ta" aria-hidden="true">அ</div>
       <div>
         <h1 lang="en">Tamil Terminal Mono</h1>
-        <small data-ta="எழுத்துரு முன்னோட்டம் · 1.6.0">Offline font preview · 1.6.0</small>
+        <small data-ta="எழுத்துரு முன்னோட்டம் · 1.7.0">Offline font preview · 1.7.0</small>
       </div>
     </div>
     <button type="button" id="language" lang="ta">தமிழ்</button>
@@ -93,19 +93,20 @@ pre { overflow:auto; background:#e4eae4; color:#203536; padding:18px; font:15px/
     <label for="input" data-ta="உங்கள் உரை">Your text</label>
     <div class="choices">
       <button type="button" data-sample="words" data-ta="சொற்கள்">Words</button>
+      <button type="button" data-sample="poem" data-ta="கவிதை">Poem</button>
       <button type="button" data-sample="letters" data-ta="எழுத்துகள்">Letters</button>
       <button type="button" data-sample="code" data-ta="நிரல்">Code</button>
     </div>
   </div>
-  <textarea id="input" rows="2" spellcheck="false" autocorrect="off" autocomplete="off" aria-describedby="privacy" lang="ta"></textarea>
+  <textarea id="input" rows="3" spellcheck="false" autocorrect="off" autocomplete="off" aria-describedby="privacy" lang="ta"></textarea>
   <div class="controls">
     <div class="slider">
       <div class="row"><label for="size" data-ta="எழுத்தளவு">Text size</label><output id="pixels" for="size">26 px</output></div>
       <input type="range" min="12" max="56" value="26" id="size">
     </div>
     <div class="slider">
-      <div class="row"><label for="width" data-ta="தமிழ் எழுத்துகளின் குறுக்கம்">Tamil compactness</label><output id="axis" for="width">0 / 100</output></div>
-      <input type="range" min="0" max="100" step="1" value="0" id="width">
+      <div class="row"><label for="width" data-ta="தமிழ் எழுத்துகளின் குறுக்கம்">Tamil compactness</label><output id="axis" for="width">50 / 100</output></div>
+      <input type="range" min="0" max="100" step="1" value="50" id="width">
     </div>
     <button type="button" id="reset" data-ta="மீட்டமை">Reset</button>
   </div>
@@ -119,7 +120,7 @@ pre { overflow:auto; background:#e4eae4; color:#203536; padding:18px; font:15px/
       <p class="specimen" id="bold" lang="ta"></p>
     </section>
   </div>
-  <p class="hint" data-ta="குறுக்கத்தின் அளவைக் கூட்டினால் பு, டி, கு போன்ற 31 வடிவங்கள் குறுகும். ஆங்கில எழுத்துகளின் அகலம் மாறாது. Windows Terminal-இல் இடைவெளி சற்று மாறலாம்.">Increase compactness to narrow 31 forms such as பு, டி and கு. English stays the same width. Spacing can differ in Windows Terminal.</p>
+  <p class="hint" data-ta="இயல்பான மதிப்பு 50. பு, டி, மு உள்ளிட்ட 43 வடிவங்களை அகலமாகப் பார்க்க 0 எனவும், குறுகலாகப் பார்க்க 100 எனவும் அமைக்கவும். ஆங்கில எழுத்துகளின் அகலம் மாறாது. Windows Terminal-இல் இடைவெளி சற்று மாறலாம்.">The default is 50. Try 0 for wider letters or 100 for narrower ones. This adjusts 43 forms including பு, டி and மு. English stays the same width. Spacing can differ in Windows Terminal.</p>
   <details>
     <summary data-ta="Windows Terminal அமைப்புகள்">Windows Terminal settings</summary>
     <p class="hint" data-ta="இரண்டு எழுத்துருக்களையும் நிறுவிய பிறகு, இந்த மதிப்புகளை உங்கள் சுயவிவரத்தின் font பகுதியில் சேர்க்கலாம். ஏற்கெனவே உள்ள மற்ற அமைப்புகளை வைத்துக்கொள்ளுங்கள். எழுத்தளவு மாற்றம் இந்தப் பக்கத்திற்கு மட்டுமே பொருந்தும்.">After installing both fonts, you can merge these values into the font section of your profile. Keep your other settings. The size slider only changes this page.</p>
@@ -138,6 +139,7 @@ const messages = {
 };
 const presets = {
   words: "வணக்கம், உலகம்!   சென்னை   எண்ணெய்   ஔவையார்\nபுதுப்பிப்பு   கிண்டி   குடில்   நீர்   மீன்   வீடு",
+  poem: "மழை நின்றது.\nமுற்றத்தில் தேங்கிய நீரில்\nமுழு நிலா மிதந்தது.",
   letters: "அ ஆ இ ஈ உ ஊ எ ஏ ஐ ஒ ஓ ஔ ஃ\nகெ கே கை கொ கோ கௌ  ·  ண ன ண் ன்  ·  ஷ ஜ ஹ ஸ க்ஷ",
   code: "PS> Write-Output \"வணக்கம், சென்னை!\"\nதமிழ்.txt   [கோப்பு]   status = \"வெற்றி\"   ௧௨௩ 123"
 };
@@ -176,7 +178,7 @@ function updateControls() {
 function reset() {
   field.value = presets.words;
   size.value = 26;
-  width.value = 0;
+  width.value = width.defaultValue;
   updateText();
   updateControls();
 }

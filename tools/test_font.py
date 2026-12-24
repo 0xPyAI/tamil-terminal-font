@@ -85,11 +85,11 @@ class FaceChecks:
         self.assertEqual(name.getDebugName(1), "Tamil Terminal Mono")
         self.assertEqual(name.getDebugName(2), self.style)
         self.assertEqual(name.getDebugName(4), self.full_name)
-        self.assertEqual(name.getDebugName(5), "Version 1.600")
+        self.assertEqual(name.getDebugName(5), "Version 1.700")
         self.assertEqual(name.getDebugName(6), self.path.stem)
         for designer in ("Aaron Bell", "Jelle Bosma", "Ek Type"):
             self.assertIn(designer, name.getDebugName(9))
-        self.assertAlmostEqual(self.font["head"].fontRevision, 1.6, places=4)
+        self.assertAlmostEqual(self.font["head"].fontRevision, 1.7, places=4)
         self.assertEqual(
             name.getDebugName(13), (ROOT / "OFL.txt").read_text(encoding="utf-8").strip()
         )
@@ -102,13 +102,13 @@ class FaceChecks:
         self.assertEqual(self.font["head"].macStyle, int(self.weight == 700))
         (axis,) = self.font["fvar"].axes
         self.assertEqual(axis.axisTag, "TAML")
-        self.assertEqual((axis.minValue, axis.defaultValue, axis.maxValue), (0, 0, 100))
+        self.assertEqual((axis.minValue, axis.defaultValue, axis.maxValue), (0, 50, 100))
         self.assertEqual(name.getDebugName(axis.axisNameID), "Tamil compactness")
         stat = self.font["STAT"].table
         self.assertEqual([a.AxisTag for a in stat.DesignAxisRecord.Axis], ["wght", "TAML"])
         self.assertEqual(
             [(name.getDebugName(a.ValueNameID), a.Value) for a in stat.AxisValueArray.AxisValue],
-            [(self.style, self.weight), ("Standard", 0), ("Compact", 100)],
+            [(self.style, self.weight), ("Wide", 0), ("Balanced", 50), ("Compact", 100)],
         )
         self.assertEqual(self.font["GDEF"].table.Version, 0x00010003)
 
@@ -335,7 +335,7 @@ class FaceChecks:
     def test_all_form_pairs(self):
         # Some pairs become one glyph (e.g. க் + ஷ). Check the total width
         # and the ink bounds of the actual shaped run in either case.
-        for value in (0, 100):
+        for value in (0, 25, 50, 75, 100):
             with self.subTest(compactness=value):
                 self.check_pairs(value)
 
@@ -348,7 +348,7 @@ class FaceChecks:
             for glyph_id, advance, dx, dy in self.shape(text):
                 self.assertNotEqual(glyph_id, 0, text)
                 self.assertEqual(dy, 0, text)
-                self.assertLessEqual(abs(dx), CELL // 10 if value == 0 else CELL * 0.3, text)
+                self.assertLessEqual(abs(dx), CELL // 10 if value == 0 else CELL // 2, text)
                 if glyph_id not in limits:
                     e = self.hb_font.get_glyph_extents(glyph_id)
                     limits[glyph_id] = e.x_bearing, e.x_bearing + e.width
@@ -460,23 +460,53 @@ class FaceChecks:
             self.assertGreater(glyph.xMax - glyph.xMin, 0.85 * advance)
 
     def test_narrow_forms(self):
-        # These used to occupy as little as 38% of their two cells.
-        for syllable in ("பு", "டி", "சு", "ரி", "யு", "பூ", "கி", "மி"):
-            glyph_id, advance, _, _ = self.shape(syllable)[0]
-            glyph = self.font["glyf"][self.order[glyph_id]]
-            self.assertEqual(advance, 2 * CELL)
-            self.assertGreater(glyph.xMax - glyph.xMin, 2 * advance / 3, syllable)
+        # Keep the wide option and keep the new middle fit well clear of
+        # both the old stretched bars and a one-cell drawing.
+        for value in (0, 50):
+            self.set_compactness(value)
+            for syllable in ("பு", "டி", "சு", "ரி", "யு", "பூ", "கி", "மி"):
+                glyph_id, advance, _, _ = self.shape(syllable)[0]
+                width = self.hb_font.get_glyph_extents(glyph_id).width
+                self.assertEqual(advance, 2 * CELL)
+                if value == 0:
+                    self.assertGreater(width, 2 * advance / 3, syllable)
+                else:
+                    self.assertGreater(width, 0.62 * advance, syllable)
+                    self.assertLess(width, 0.78 * advance, syllable)
+
+    def test_consonant_proportions(self):
+        # Measure the body between the vowel marks in the final outline.
+        for text, minimum in (("மொ", 770), ("கோ", 880), ("சோ", 840), ("பொ", 720), ("தொ", 770)):
+            with self.subTest(text=text):
+                _, (leading, body, trailing), _ = self.contours(text)
+                self.assertGreaterEqual(body[2] - body[0], minimum)
+                self.assertGreaterEqual(body[0] - leading[2], 60)
+                self.assertGreaterEqual(trailing[0] - body[2], 96)
+                self.assertGreaterEqual(trailing[2] - trailing[0], 430)
+        for text in ("மெ", "டே", "பே", "ரே"):
+            _, (sign, body), _ = self.contours(text)
+            self.assertGreaterEqual(body[2] - body[0], 990, text)
+            self.assertGreaterEqual(body[0] - sign[2], 96, text)
+        for text in ("ட", "ப", "ம", "ய", "ர", "டி", "பு", "மு"):
+            glyph, _, _ = self.contours(text)
+            self.assertGreaterEqual(glyph.yMax, 1236, text)
 
     def test_compact_outlines(self):
         # Only these two-cell forms should change. Check the topology of
         # the interpolated curves, including counters and separate pieces.
-        groups = {"ி": "கசடதநபமயரறழ", "ு": "கஙசடதநபமயரறழவ", "ூ": "ஙசடபயரவ"}
+        groups = {
+            "ா": "டர",
+            "ி": "கஙசஜடதநபமயரறலளழவ",
+            "ு": "கஙசஞடதநபமயரறலழவ",
+            "ூ": "கஙசடபமயரழவ",
+        }
         ids = {
             base + sign: self.shape(base + sign)[0][0]
             for sign, bases in groups.items()
             for base in bases
         }
         varied = {name for name, data in self.font["gvar"].variations.items() if data}
+        self.assertEqual(len(varied), 43)
         self.assertEqual(varied, {self.order[i] for i in ids.values()})
         original = {}
         previous = {}
@@ -496,7 +526,8 @@ class FaceChecks:
                     signature = (topology, e.y_bearing, e.height)
                     self.assertEqual(signature, original.setdefault(text, signature))
                     if text == "பு":
-                        self.assertAlmostEqual(e.width, 2088 - 672 * value / 100, delta=1)
+                        widths = {0: 2088, 25: 1800, 50: 1512, 75: 1320, 100: 1128}
+                        self.assertAlmostEqual(e.width, widths[value], delta=1)
             self.assertEqual(
                 self.shape("code.py 123 ௧௨௩ 𑿐"),
                 self.shape("code.py 123 ௧௨௩ 𑿐", dist=False),
@@ -504,13 +535,19 @@ class FaceChecks:
 
     def test_compact_spacing(self):
         samples = (ROOT / "examples/compact.txt").read_text(encoding="utf-8").split()
-        for value in (0, 25, 50, 75, 100):
+        samples += (ROOT / "examples/proportions.txt").read_text(encoding="utf-8").split()
+        expected = {
+            0: (42, 30, -18, 0),
+            25: (156, 60, -96, 0),
+            50: (270, 90, -174, 0),
+            75: (282, 84, -198, 0),
+            100: (294, 78, -222, 0),
+        }
+        for value, offsets in expected.items():
             self.set_compactness(value)
-            before, center, after = self.shape("கபுக")
-            # The neighbours approach the shrinking letter from both sides.
-            self.assertEqual(
-                (before[2], center[2], after[2]), (42 + 224 * value // 100, 30, -224 * value // 100)
-            )
+            # Both neighbours approach the shrinking letter. Leave the
+            # final consonant aligned with the right edge of the word.
+            self.assertEqual(tuple(p[2] for p in self.shape("கபுகக")), offsets)
             for word in samples + ["([புபு])", "பு" * 30 + '..."', "டூடி.டி", "கிண்டி.txt"]:
                 run = self.shape(word)
                 self.assertEqual(run, self.shape(word, kern=False))
@@ -543,6 +580,8 @@ class FaceChecks:
                     x = base[1] + mark[2] - base[2]
                     ring = outline(glyphs, self.order[mark[0]], x, mark[3])
                     ink = outline(glyphs, self.order[base[0]])
+                    self.assertGreaterEqual(ring.bounds[0], 0)
+                    self.assertLessEqual(ring.bounds[2], cells * CELL)
                     overlap = pathops.op(ink, ring, pathops.PathOp.INTERSECTION)
                     self.assertEqual(overlap.area, 0)
                     for prefix in ("கீ", "புபுபு", "டிடிடி", "கிகிகி"):
@@ -559,7 +598,8 @@ class FaceChecks:
                         self.assertLess(current[2] + ring.bounds[2], start)
 
     def test_word_spacing(self):
-        self.assertEqual(tuple(p[2] for p in self.shape("புதுப்பிப்பு")), self.offsets)
+        actual = tuple(p[2] for p in self.shape("புதுப்பிப்பு"))
+        self.assertEqual(actual, self.balanced_offsets)
         for word in ("தமிழில்", "எழுதுகிறேன்", "தமிழ்நாடு", "கிகி", "புதுப்பிப்பு", "குறிப்பு"):
             with self.subTest(word=word):
                 positioned = self.shape(word)
@@ -571,6 +611,8 @@ class FaceChecks:
                     self.shape(word + " " + word), positioned + self.shape(" ") + positioned
                 )
         self.assertTrue(all(p[2] == 0 for p in self.shape("வணக்கம்")))
+        self.set_compactness(0)
+        self.assertEqual(tuple(p[2] for p in self.shape("புதுப்பிப்பு")), self.offsets)
 
     def test_bounded_spacing(self):
         # Exercise the middle of a long word as well as both boundaries.
@@ -583,7 +625,7 @@ class FaceChecks:
                 end = -1
                 pen = 0
                 for glyph_id, advance, dx, _ in run:
-                    self.assertLessEqual(abs(dx), CELL // 4)
+                    self.assertLess(abs(dx), CELL // 2)
                     glyph = self.font["glyf"][self.order[glyph_id]]
                     self.assertGreater(pen + dx + glyph.xMin, end)
                     end = pen + dx + glyph.xMax
@@ -593,29 +635,39 @@ class FaceChecks:
         self.assertEqual(len(repeated), 80)
         # The last form now uses the space inside its own cells. Check both
         # boundaries, including the maximum shift at the start of the word.
-        self.assertEqual((repeated[0][2], repeated[-1][2]), (114, 48))
+        self.assertEqual((repeated[0][2], repeated[-1][2]), (594, 336))
         self.assertEqual(len(set(repeated[3:-3])), 1)
+        self.set_compactness(0)
+        wide = self.shape("பு" * 80)
+        self.assertEqual((wide[0][2], wide[-1][2]), (114, 48))
 
     def test_sample_letter_spacing(self):
+        for value, maximum, mean, small in ((0, 0.23, 0.16, 0.125), (50, 0.48, 0.23, 0.39)):
+            with self.subTest(compactness=value):
+                self.set_compactness(value)
+                self.check_letter_spacing(maximum, mean, small)
+
+    def check_letter_spacing(self, maximum, mean, small):
         # Shape each word separately so a Latin prompt cannot set the script
         # for the entire line. Measure only adjacent, non-numeric Tamil forms.
         letters = {self.shape(text)[0][0] for text, _ in forms() if not text[0].isdecimal()}
-        glyf = self.font["glyf"]
         sample = (ROOT / "examples" / "strokes.txt").read_text(encoding="utf-8")
         gaps = []
         for word in sample.split():
             run = self.shape(word)
             for left, right in pairwise(run):
                 if left[0] in letters and right[0] in letters:
-                    end = left[2] + glyf[self.order[left[0]]].xMax
-                    start = right[2] + glyf[self.order[right[0]]].xMin
+                    a = self.hb_font.get_glyph_extents(left[0])
+                    b = self.hb_font.get_glyph_extents(right[0])
+                    end = left[2] + a.x_bearing + a.width
+                    start = right[2] + b.x_bearing
                     gaps.append(left[1] + start - end)
                     rounded = left[1] // CELL * SMALL_CELL + start - end
                     self.assertGreater(rounded, 0, word)
-                    self.assertLess(rounded, CELL / 8, word)
+                    self.assertLess(rounded, CELL * small, word)
         self.assertEqual(len(gaps), 101)
-        self.assertLess(max(gaps), 0.23 * CELL)
-        self.assertLess(sum(gaps) / len(gaps), 0.16 * CELL)
+        self.assertLess(max(gaps), maximum * CELL)
+        self.assertLess(sum(gaps) / len(gaps), mean * CELL)
 
     def test_punctuation(self):
         word = "குறிப்பு"
@@ -693,6 +745,7 @@ class FaceChecks:
         lines = samples.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 46)
         self.assertEqual(len(set(lines)), 46)
+        expected = {}
         for line in lines:
             self.assertTrue(line.endswith("."))
             word = line[:-1]
@@ -703,6 +756,15 @@ class FaceChecks:
             self.assertLess(joined, gap, word)
             self.assertLess(joined, 0.30 * CELL, word)
             self.assertLess(gap, 0.52 * CELL, word)
+            expected[line] = gap, joined
+        for value in (0, 25, 75, 100):
+            self.set_compactness(value)
+            for line in lines:
+                gid, advance, dx, _ = self.shape(line[:-1])[-1]
+                e = self.hb_font.get_glyph_extents(gid)
+                gap = advance - dx - e.x_bearing - e.width + dot.xMin
+                joined = gap + self.shape(line)[-1][2]
+                self.assertEqual((gap, joined), expected[line], (line, value))
 
     def test_tamil_numerals_isolate_adjacent_words(self):
         digits = "௦௧௨௩௪௫௬௭௮௯"
@@ -737,6 +799,7 @@ class RegularTests(FaceChecks, unittest.TestCase):
     full_name = "Tamil Terminal Mono"
     weight = 400
     offsets = (63, 33, 45, 60, 42, 48)
+    balanced_offsets = (304, -8, 94, 243, 310, 336)
 
 
 class BoldTests(FaceChecks, unittest.TestCase):
@@ -744,6 +807,7 @@ class BoldTests(FaceChecks, unittest.TestCase):
     full_name = "Tamil Terminal Mono Bold"
     weight = 700
     offsets = (49, 18, 51, 60, 42, 48)
+    balanced_offsets = (290, -23, 100, 243, 310, 336)
 
 
 class SupplementTests(unittest.TestCase):

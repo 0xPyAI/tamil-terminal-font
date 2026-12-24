@@ -3,7 +3,7 @@
 from functools import cache
 
 import fontTools.subset  # noqa: F401 - registers subset_lookups on OpenType tables
-from compact import REGION, TAG, UNIT
+from compact import BALANCED, COMPACT, REGIONS, TAG
 from fontTools.otlLib import builder as otl
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.builder import buildVarDevTable
@@ -17,7 +17,6 @@ MAX_SPARE = 96
 STEP = 16
 TRAILING = 3
 NEIGHBOURS = (10, 5, 2)
-COMPACT_NEIGHBOURS = (UNIT // 3, UNIT // 6, UNIT // 12)
 OPENING = "([{‘“‹"
 CLOSING = ".,!:;'’।?…”\")]}॥›"
 MARK_GAP = 120
@@ -42,8 +41,11 @@ def add_spacing(font, names, compact):
     for name in names:
         glyph = font["glyf"][name]
         width = font["hmtx"][name][0]
-        left = glyph.xMin - EDGE
-        right = width - glyph.xMax - (width // cell) * EDGE
+        # The static spacing uses the wide master. Distribute the extra
+        # space freed by narrower drawings separately below.
+        inset = compact[name][0] * BALANCED // 2 if name in compact else 0
+        left = glyph.xMin - inset - EDGE
+        right = width - glyph.xMax - inset - (width // cell) * EDGE
         if min(left, right) < 0 or left + right > MAX_SPARE:
             raise ValueError(f"Unexpected side bearings for {name}: {left}, {right}")
         levels[name] = (left + right) // STEP
@@ -53,24 +55,26 @@ def add_spacing(font, names, compact):
     openings = otl.buildCoverage([cmap[ord(ch)] for ch in OPENING], gmap)
     targets = forms.glyphs + endings.glyphs + openings.glyphs
     store = OnlineVarStoreBuilder([TAG])
-    store.setSupports([REGION])
+    store.setSupports(REGIONS)
 
-    def device(delta):
-        return buildVarDevTable(store.storeDeltas([delta]))
+    def device(wide, narrow):
+        return buildVarDevTable(store.storeDeltas([wide, narrow]))
 
     def add(lookup):
         lookups.append(lookup)
         return len(lookups) - 1
 
     @cache
-    def shift(amount, variable):
-        adjustment = (
-            {"XPlacement": 0, "XPlaDevice": device(amount)} if variable else {"XPlacement": amount}
-        )
+    def shift(amount):
+        if isinstance(amount, tuple):
+            default, narrow = amount
+            adjustment = {"XPlacement": default, "XPlaDevice": device(-default, narrow - default)}
+        else:
+            adjustment = {"XPlacement": amount}
         value = otl.buildValue(adjustment)
         return add(otl.buildLookup(otl.buildSinglePos(dict.fromkeys(targets, value), gmap)))
 
-    def context(backtrack, current, amount, lookahead=(), *, variable=False):
+    def context(backtrack, current, amount, lookahead=()):
         # OpenType backtrack coverages start with the nearest preceding glyph.
         sub = ot.ChainContextPos()
         sub.Format = 3
@@ -82,14 +86,14 @@ def add_spacing(font, names, compact):
         sub.LookAheadCoverage = list(lookahead)
         record = ot.PosLookupRecord()
         record.SequenceIndex = 0
-        record.LookupListIndex = shift(amount, variable)
+        record.LookupListIndex = shift(amount)
         sub.PosCount = 1
         sub.PosLookupRecord = [record]
         return sub
 
     def slices(amounts):
         # A glyph can contribute to several binary places. This needs
-        # only three sets of rules for the seven compactness levels.
+        # only four sets of rules for up to fifteen compactness levels.
         for bit in range(max(amounts.values()).bit_length()):
             step = 1 << bit
             matches = [g for g, value in amounts.items() if value & step]
@@ -141,33 +145,40 @@ def add_spacing(font, names, compact):
     punctuation(endings, True)
     punctuation(openings, False)
 
-    # A narrower glyph frees equal space on both sides. Move its nearest
-    # neighbours towards it, less than half of the reduction on each side.
-    for step, source in slices(compact):
-        for distance, weight in enumerate(COMPACT_NEIGHBOURS):
-            adjacent = [forms] * distance + [source]
-            apply(context([], forms, weight * step, adjacent, variable=True))
-            apply(context(adjacent, forms, -weight * step, variable=True))
-        # Account for the extra room next to the first or last two forms.
-        # Keep each group within half a cell of its original position.
-        for distance, weight in enumerate((UNIT // 4, UNIT // 8)):
-            adjacent = [forms] * distance + [source]
-            dx = weight * step
-            apply(
-                *(
-                    context([endings] * n + adjacent, endings, -dx, variable=True)
-                    for n in range(MAX_MARKS)
-                )
-            )
-            apply(
-                *(
-                    context([], openings, dx, [openings] * n + adjacent, variable=True)
-                    for n in range(MAX_MARKS)
-                )
-            )
+    # Each pair below gives the displacement per level in the default and
+    # compact drawings. All displacements vanish at the wide endpoint.
+    for step, source in slices({name: data[0] for name, data in compact.items()}):
 
-    approach = {name: level * COMPACT_NEIGHBOURS[0] for name, level in compact.items()}
-    vary_anusvara(font, approach, device)
+        def offset(default, narrow, scale=step):
+            return (scale * default, scale * narrow)
+
+        # Keep the last letter's right edge fixed even if the terminal
+        # shapes a following period in a separate run. Reduce the shift
+        # when one, then two or more letters follow.
+        apply(context([], source, offset(BALANCED // 2, COMPACT // 2)))
+        apply(context([], source, offset(9 - BALANCED // 2, 6 - COMPACT // 2), [forms]))
+        apply(context([], source, offset(5 - 9, 4 - 6), [forms, forms]))
+
+        # Let prior letters use more of the spare space at a word ending.
+        # The corrections for an interior source add to the first rule.
+        for distance, (ending, interior) in enumerate(
+            (((31, 34), (19, 21)), ((16, 15), (10, 10)), ((6, 5), (6, 5)))
+        ):
+            adjacent = [forms] * distance + [source]
+            apply(context([], forms, offset(*ending), adjacent))
+            if interior != ending:
+                correction = offset(interior[0] - ending[0], interior[1] - ending[1])
+                apply(context([], forms, correction, [*adjacent, forms]))
+
+        # A following letter may only move left if it isn't the last one.
+        apply(context([source], forms, offset(-13, -17), [forms]))
+        apply(context([forms, source], forms, offset(-7, -8), [forms]))
+        for distance, weight in enumerate((18, 6)):
+            adjacent = [forms] * distance + [source]
+            dx = offset(weight, weight)
+            apply(*(context([], openings, dx, [openings] * n + adjacent) for n in range(MAX_MARKS)))
+
+    vary_anusvara(font, compact, device)
     gdef = font["GDEF"].table
     gdef.Version = 0x00010003
     gdef.VarStore = store.finish()
