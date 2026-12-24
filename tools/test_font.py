@@ -85,11 +85,11 @@ class FaceChecks:
         self.assertEqual(name.getDebugName(1), "Tamil Terminal Mono")
         self.assertEqual(name.getDebugName(2), self.style)
         self.assertEqual(name.getDebugName(4), self.full_name)
-        self.assertEqual(name.getDebugName(5), "Version 1.500")
+        self.assertEqual(name.getDebugName(5), "Version 1.600")
         self.assertEqual(name.getDebugName(6), self.path.stem)
         for designer in ("Aaron Bell", "Jelle Bosma", "Ek Type"):
             self.assertIn(designer, name.getDebugName(9))
-        self.assertAlmostEqual(self.font["head"].fontRevision, 1.5, places=4)
+        self.assertAlmostEqual(self.font["head"].fontRevision, 1.6, places=4)
         self.assertEqual(
             name.getDebugName(13), (ROOT / "OFL.txt").read_text(encoding="utf-8").strip()
         )
@@ -147,19 +147,12 @@ class FaceChecks:
             )
 
     def test_openings_and_joins(self):
-        def contours(text):
-            glyph_id = self.shape(text)[0][0]
-            outlines = list(silhouette(self.font, self.order[glyph_id]).contours)
-            holes = sorted(c.area for c in outlines if c.clockwise)
-            return len(outlines) - len(holes), holes
-
         # Three small loops must stay open with or without a pulli.
         for text, parts in (("ண", 1), ("ண்", 2)):
-            pieces, holes = contours(text)
-            self.assertEqual((pieces, len(holes)), (parts, 3))
-            self.assertGreater(min(holes), 32000 if self.weight == 400 else 22000)
-        self.assertEqual(len(contours("ஸீ")[1]), 2 if self.weight == 400 else 3)
-        self.assertEqual(contours("ஞு")[0], 1 if self.weight == 400 else 2)
+            _, pieces, holes = self.contours(text)
+            self.assertEqual((len(pieces), len(holes)), (parts, 3))
+            self.assertGreater(min(c.area for c in holes), 32000 if self.weight == 400 else 22000)
+        self.assertEqual(len(self.contours("ஞு")[1]), 1 if self.weight == 400 else 2)
 
     def test_long_i_openings(self):
         syllables = [s for s, _ in forms() if s.endswith("ீ")]
@@ -175,6 +168,137 @@ class FaceChecks:
                 self.assertGreaterEqual(right - left, 210 if self.weight == 400 else 170)
                 self.assertGreaterEqual(top - bottom, 250 if self.weight == 400 else 200)
                 self.assertGreater(loops[0].area, 50000 if self.weight == 400 else 30000)
+
+    def contours(self, text):
+        glyph_id = self.shape(text)[0][0]
+        glyph = self.font["glyf"][self.order[glyph_id]]
+        parts = list(silhouette(self.font, self.order[glyph_id]).contours)
+        outside = sorted(c.bounds for c in parts if not c.clockwise)
+        counters = [c for c in parts if c.clockwise]
+        return glyph, outside, counters
+
+    def check_counter(self, curve, width, height, area):
+        left, bottom, right, top = curve.bounds
+        self.assertGreaterEqual(right - left, width)
+        self.assertGreaterEqual(top - bottom, height)
+        self.assertGreater(curve.area, area)
+
+    def test_side_vowels(self):
+        # Identify the sign by its position in the final silhouette, independent
+        # of the source contour order. A filled or disconnected loop must fail.
+        checked = 0
+        for text in [c + v for c, v in product(CONSONANTS, "ெேைொோௌ")] + ["ஔ"]:
+            with self.subTest(text=text):
+                glyph, outside, counters = self.contours(text)
+                self.assertGreaterEqual(len(outside), 2)
+                if text != "ஔ":
+                    right = outside[0][2]
+                    leading = [c for c in counters if c.bounds[2] <= right]
+                    self.assertEqual(len(leading), 2 if text[-1] in "ேைோ" else 1)
+                    for curve in leading:
+                        self.check_counter(curve, 160, 360, 43000)
+                    checked += len(leading)
+                if text[-1] in "ௌஔ":
+                    left = outside[-1][0]
+                    trailing = [c for c in counters if c.bounds[0] >= left]
+                    self.assertEqual(len(trailing), 1)
+                    self.check_counter(trailing[0], 145, 360, 42000)
+                    feet = sorted(x for x, y in glyph.coordinates if y == 88 and x >= left)
+                    self.assertEqual(len(feet), 4)
+                    self.assertGreaterEqual(feet[2] - feet[1], 80)
+                    checked += 1
+        self.assertEqual(checked, 241)
+
+    def test_independent_vowels_and_aytham(self):
+        # Include the crossing below இ and the distinguishing tail of ஓ.
+        counts = {
+            "ஃ": 3,
+            "அ": 2,
+            "ஆ": 2,
+            "இ": 4,
+            "உ": 1,
+            "ஊ": 2,
+            "எ": 1,
+            "ஏ": 1,
+            "ஐ": 1,
+            "ஒ": 1,
+            "ஓ": 2,
+            "ஔ": 2,
+        }
+        for text, count in counts.items():
+            with self.subTest(text=text):
+                _, outside, counters = self.contours(text)
+                self.assertEqual(len(counters), count)
+                for curve in counters:
+                    self.check_counter(curve, 128, 245, 28000)
+                if text in "ஒஓஔ":
+                    self.assertEqual(len(outside), 2 if text == "ஔ" else 1)
+                    self.assertEqual(sum(c.bounds[3] < 0 for c in counters), int(text == "ஓ"))
+
+    def test_repeated_bowls(self):
+        for consonant in "ணன":
+            count = 3 if consonant == "ண" else 2
+            for sign in ["", *VOWEL_SIGNS_AND_PULLI]:
+                text = consonant + sign
+                with self.subTest(text=text):
+                    _, outside, counters = self.contours(text)
+                    # Skip the side vowel, the lower tail and the upper long i loop.
+                    start = outside[0][2] if sign and sign in "ெேைொோௌ" else 0
+                    end = outside[-1][0] if sign == "ௌ" else 2 * CELL
+                    bowls = [
+                        c
+                        for c in counters
+                        if c.bounds[0] > start
+                        and c.bounds[2] < end
+                        and 100 < c.bounds[1] < c.bounds[3] < 1100
+                    ]
+                    self.assertEqual(len(bowls), count)
+                    for curve in bowls:
+                        self.check_counter(curve, 135, 340, 38000)
+
+    def test_grantha_openings(self):
+        extra = {"ீ": 1, "ு": 1, "ூ": 1, "ெ": 1, "ே": 2, "ை": 2, "ொ": 1, "ோ": 2, "ௌ": 2}
+        for base, count in (("ஜ", 2), ("ஷ", 3), ("ஸ", 1), ("ஹ", 1), ("க்ஷ", 5)):
+            for sign in ["", *VOWEL_SIGNS_AND_PULLI]:
+                text = base + sign
+                with self.subTest(text=text):
+                    _, _, counters = self.contours(text)
+                    expected = count + extra.get(sign, 0)
+                    if text == "ஸீ" and self.weight == 700:
+                        expected += 1  # The join encloses one more space in Bold.
+                    self.assertEqual(len(counters), expected)
+                    for curve in counters:
+                        self.assertGreaterEqual(curve.bounds[2] - curve.bounds[0], 100)
+
+    def test_shared_bowls(self):
+        # Inspect the base alone, between the surrounding vowel signs. For
+        # long i, exclude the loop above the body of the consonant.
+        for base, sign in product("கசதஞவலள", ["", *"ாீெேைொோௌ்"]):
+            text = base + sign
+            with self.subTest(text=text):
+                _, outside, counters = self.contours(text)
+                left = outside[0][2] if sign and sign in "ெேைொோௌ" else 0
+                right = outside[-1][0] if sign == "ௌ" else 2 * CELL
+                bowls = [
+                    c
+                    for c in counters
+                    if left < c.bounds[0] and c.bounds[2] < right and c.bounds[1] < 1200
+                ]
+                stacked = base in "கசத"
+                self.assertEqual(len(bowls), 2 if stacked else 1)
+                for curve in bowls:
+                    if stacked:
+                        self.check_counter(curve, 170, 240, 45000)
+                    else:
+                        self.check_counter(curve, 135, 299, 37000)
+
+    def test_numeral_openings(self):
+        for number in "௧௪௬௯௲":
+            with self.subTest(number=number):
+                _, _, counters = self.contours(number)
+                self.assertEqual(len(counters), 3 if number == "௯" else 2)
+                for curve in counters:
+                    self.check_counter(curve, 150, 250, 44000)
 
     def test_bar_and_stem_widths(self):
         # Extending ப lengthens its bottom bar, not the vertical strokes.

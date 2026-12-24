@@ -18,6 +18,8 @@ On macOS or Linux, create the environment with `python3.14 -m venv .venv` and us
 
 The build writes both weights to `fonts/`. Use `--output-dir DIRECTORY` to build a separate pair, or `--output PATH` for just the Regular face. The test and packaging scripts always read both files in `fonts/`. Packaging runs the tests again and creates both TTFs, a ZIP and checksums in `dist/`.
 
+Open [Preview.html](../Preview.html) from the local checkout or from the extracted ZIP. It loads the bundled Regular and Bold files, offers sample text in both weights and shows the Terminal profile settings for the selected `TAML` value. The preview runs in the browser and uses pixels for sizing. Use Windows Terminal itself to check point sizes, cell rounding and punctuation.
+
 ## Sources
 
 [build.py](../tools/build.py) downloads two variable fonts and one static font from [google/fonts at ba5b6e5](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl) and checks the SHA-256 of each before building. To work offline, save those exact files under the names below and pass `--sources DIRECTORY` to the build.
@@ -44,13 +46,55 @@ All three inputs are distributed under the [SIL Open Font License 1.1](../OFL.tx
 
 Tamil Cells Regular and Bold were visual references. The build requires only the three pinned sources above.
 
+### Fitting small loops
+
+The clear space inside a stroke is called a counter. At small sizes, scaling a whole letter can reduce a counter to less than one pixel. [outlines.py](../tools/outlines.py) lets the fitter replace individual contours while retaining the rest of the drawing.
+
+- [signs.py](../tools/signs.py) draws the vowels to the left of the base and the right part of **ௌ** and **ஔ**. The stroke and counter widths vary separately with the available space.
+- [vowels.py](../tools/vowels.py) also handles the independent vowels, including the crossing below **இ** and the tail that distinguishes **ஓ** from **ஒ**.
+- [nasals.py](../tools/nasals.py) spaces the repeated bowls of **ண** and **ன**. [bowls.py](../tools/bowls.py) refits patterns shared by **க**, **ச**, **த**, several numerals and the curls in **ஞ**, **வ**, **ல** and **ள**.
+- [grantha.py](../tools/grantha.py) fits **ஜ**, **ஷ**, **ஸ**, **ஹ** and Bold **க்ஷ**. Wider Regular forms keep their original strokes where the counters already have room.
+
+The contour order and landmarks in these routines refer to the pinned Noto Sans Tamil source. When updating that source, check the joins at a large size as well as the openings at terminal sizes.
+
 ## Verification
 
-[The 59 tests](../tools/test_font.py) cover style linking, Unicode coverage, stroke widths, openings, decomposed vowels, long runs, punctuation, Tamil digits, ASCII spacing and feature order. Each weight is checked for all 159,201 ordered pairs of the 348 forms and 51 symbols at the two ends of the `TAML` range, using both nominal and rounded cells. The suite also checks 101 adjacent pairs in [Tamil words](../examples/strokes.txt), 24 pulli outlines, 25 long i loops, 325 forms with an added anusvara and five positions on the width axis.
+[The 71 tests](../tools/test_font.py) cover style linking, Unicode coverage, stroke widths, openings, decomposed vowels, long runs, punctuation, Tamil digits, ASCII spacing and feature order. Each weight is checked for all 159,201 ordered pairs of the 348 forms and 51 symbols at the two ends of the `TAML` range, using both nominal and rounded cells. The suite also checks 101 adjacent pairs in [Tamil words](../examples/strokes.txt), 24 pulli outlines, 25 long i loops, 241 counters in side vowel signs, 325 forms with an added anusvara and five positions on the width axis.
 
-For 1.5.0, DirectWrite selected both installed weights without fallback or simulation across all 399 entries. Separate Windows Terminal renderer tests covered Direct2D and Direct3D 11 at nine size and scaling combinations from 9.5 pt at 96 dpi to 20 pt at 192 dpi. The ASCII sample matched the corresponding Cascadia Mono weight pixel for pixel. These native checks run separately from the Python test suite.
+For 1.6.0, DirectWrite selected both installed weights without fallback or simulation across all 399 entries. Separate Windows Terminal renderer tests covered Direct2D and Direct3D 11 at nine size and scaling combinations from 9.5 pt at 96 dpi to 20 pt at 192 dpi. The ASCII sample matched the corresponding Cascadia Mono weight pixel for pixel. These native checks run separately from the Python test suite.
 
 All 72 tested consonant and split-vowel combinations gave the same glyphs and positions in composed and decomposed text. The independent vowel **ஔ** and its decomposition **ஔ** shape alike in HarfBuzz, but Windows Terminal allocated one cell to the former and two to the latter. The font supplies blank, zero-advance glyphs for U+200B and U+200C. It leaves U+200D to the system shaper to avoid extra dotted circles at Tamil word endings. Windows may still show a dotted circle for a mark directly after a pulli.
+
+## Reading Tamil at small sizes
+
+Compare the first line of the [reading sample](../examples/reading.txt), then look at **சென்னை**, **கண்ணன்** and **ஔவையார்**. Windows Terminal's renderer drew both versions with the default width and features. The drawings changed in 187 Regular and 229 Bold forms. The outer bounds, positions and advances stayed the same for all 399 entries in each weight.
+
+**Bold at 12 pt and 100% scaling**
+
+| 1.5.0 | 1.6.0 |
+| --- | --- |
+| ![Bold in 1.5 with filled loops in the vowel signs](reading-1.5-bold.png) | ![Bold in 1.6 with the small loops open](reading-1.6-bold.png) |
+
+**Regular at 16 pt and 125% scaling**
+
+![Regular in 1.5](reading-1.5-regular.png)
+
+![Regular in 1.6](reading-1.6-regular.png)
+
+### Measuring visible openings
+
+The first check isolates **ெ**, **ே**, **ை**, **ொ**, **ோ** and **ௌ** on 24 consonant bases and includes the right-hand loop of **ஔ**. That gives 241 expected openings per weight and setting. Both Direct2D and Direct3D 11 gave the following counts.
+
+| Weight | 1.5 at 12 pt, 96 dpi | 1.6 at 12 pt, 96 dpi | 1.5 across 12 settings | 1.6 across 12 settings |
+| --- | ---: | ---: | ---: | ---: |
+| Regular | 175 / 241 | 241 / 241 | 2,478 / 2,892 | 2,892 / 2,892 |
+| Bold | 115 / 241 | 241 / 241 | 1,969 / 2,892 | 2,892 / 2,892 |
+
+The settings were 9.5, 10, 11, 12, 13 and 14 pt at 96 dpi, 11, 14, 16 and 18 pt at 120 dpi, 16 pt at 144 dpi and 20 pt at 192 dpi. A separate Direct3D 11 check at 21 more settings, including fractional sizes, found 10,092 of 10,122 visible openings in 1.6, up from 7,682 in 1.5.
+
+Across all 348 main Tamil forms, the Direct3D 11 count at 12 pt and 96 dpi rose from **1,081 to 1,442 out of 1,485** in both weights combined. That includes the vowel signs above and excludes the 51 Tamil Supplement symbols.
+
+Each check renders one form per line, then looks for enclosed regions darker than the midpoint between the text and background. Pixels connect horizontally or vertically. Each expected counter needs a distinct region with a pixel centre within 1.1 pixels of the projected centre of its outline bounds. These counts measure one detail of the rendering. Display scaling, smoothing, nearby letters and other applications can change the result.
 
 ## Spacing comparison
 

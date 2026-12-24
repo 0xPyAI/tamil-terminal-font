@@ -1,5 +1,16 @@
-Tamil Terminal Mono 1.5.0
+Tamil Terminal Mono 1.6.0
 https://github.com/0xPyAI/tamil-terminal-font
+
+Try it offline / எழுத்துரு முன்னோட்டம்
+
+Extract the entire ZIP. Open Preview.html in a browser to compare the two
+weights with your own text before installing. Keep both TTF files beside
+Preview.html. The preview leaves your Terminal settings unchanged.
+
+ZIP கோப்பை முழுவதுமாகப் பிரித்தெடுத்து Preview.html கோப்பை உலாவியில் திறக்கவும்.
+இரண்டு TTF கோப்புகளும் அதே கோப்புறையில் இருக்க வேண்டும். நிறுவும் முன்பே
+உங்கள் உரையைத் தட்டச்சு செய்து இரு எழுத்துருக்களையும் ஒப்பிட்டுப் பார்க்கலாம்.
+இணைய இணைப்பு தேவையில்லை.
 
 Windows installation
 
@@ -37,6 +48,7 @@ Terminal Mono எழுத்துருவை நீக்கிவிட்�
 Try this in PowerShell / PowerShell-இல் இதை முயற்சி செய்யவும்
 
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "கெ கே கை கொ கோ கௌ  |  சென்னை  கோவில்  கண்ணன்  எண்ணெய்  ஔவையார்"
 Write-Output "கி கீ க்  |  நீர், மீன், வீடு  |  கிண்டி. புதுப்பிப்பு.  |  code.py"
 Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 

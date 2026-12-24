@@ -4,16 +4,20 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.5.0/TamilTerminalMono-1.5.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.6.0/TamilTerminalMono-1.6.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-**Version 1.5.0** makes the loop in **கீ**, **நீ** and **மீ** easier to distinguish from a pulli at small sizes. It also refines punctuation spacing. If **பு** or **டி** looks too wide, you can now [adjust 31 Tamil forms](#tamil-width) without changing your code font or the number of columns. [Compare 1.4 and 1.5 in Windows Terminal](docs/build.md#spacing-comparison).
+**Version 1.6.0** makes the small loops in **சென்னை**, **கோவில்** and **கண்ணன்** easier to see, especially in Bold. English text and terminal columns stay in place. [Compare 1.5 and 1.6 in Windows Terminal](docs/build.md#reading-tamil-at-small-sizes).
 
-**பதிப்பு 1.5.0** சிறிய எழுத்தளவிலும் **கீ**, **நீ**, **மீ** போன்ற எழுத்துகளில் உள்ள சுழியைப் புள்ளியிலிருந்து தெளிவாக வேறுபடுத்திக் காட்டுகிறது. நிறுத்தக்குறிகளின் இடைவெளியும் சீராகியுள்ளது. **பு**, **டி** போன்ற 31 எழுத்து வடிவங்களின் அகலத்தை இப்போது குறைக்கலாம். ஆங்கில எழுத்துகளின் அகலமும் திரையில் ஒவ்வொரு எழுத்துக்கும் ஒதுக்கப்படும் இடமும் மாறாது.
+**பதிப்பு 1.6.0** · சிறிய எழுத்தளவிலும் **சென்னை**, **கோவில்**, **கண்ணன்** போன்ற சொற்களில் உள்ள சுழிகள் தெளிவாகத் தெரியும். குறிப்பாகத் தடிமனான எழுத்துகளைப் படிப்பது எளிது. ஆங்கில எழுத்துகளின் அகலமும் திரையில் ஒவ்வொரு எழுத்துக்கும் ஒதுக்கப்படும் இடமும் மாறாது.
+
+**Try it before installing.** Extract the ZIP and open **Preview.html** in your browser. Type your own text to compare Regular and Bold, change the size and try [narrower Tamil letters](#tamil-width). The preview works offline. It leaves your Terminal settings unchanged.
+
+**நிறுவும் முன் பார்த்துப் படிக்கலாம்.** ZIP கோப்பைப் பிரித்தெடுத்து **Preview.html** கோப்பை உலாவியில் திறக்கவும். உங்கள் உரையைத் தட்டச்சு செய்து இரண்டு எழுத்துருக்களையும் ஒப்பிடலாம். எழுத்தளவையும் தமிழ் எழுத்துகளின் அகலத்தையும் மாற்றிப் பார்க்கலாம். இணைய இணைப்பு தேவையில்லை.
 
 ### Regular
 
@@ -57,6 +61,7 @@ Paste these lines into PowerShell to check the result.
 
 ```powershell
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "கெ கே கை கொ கோ கௌ  |  சென்னை  கோவில்  கண்ணன்  எண்ணெய்  ஔவையார்"
 Write-Output "கி கீ க்  |  நீர், மீன், வீடு  |  கிண்டி. புதுப்பிப்பு.  |  code.py"
 Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 ```
@@ -108,7 +113,7 @@ In our Windows Terminal tests, explicitly enabling this feature let the renderer
 
 ## Files and source
 
-- The [latest release](https://github.com/0xPyAI/tamil-terminal-font/releases/latest) also includes a ZIP with offline installation instructions and the license, plus SHA-256 checksums.
+- The [latest release](https://github.com/0xPyAI/tamil-terminal-font/releases/latest) includes a ZIP with both fonts, a bilingual preview, installation instructions and the license. SHA-256 checksums are available separately.
 - [Build and test the fonts](docs/build.md) from pinned upstream sources. The [fonts folder](fonts/) also contains both ready-to-install files.
 - For display issues, include the sample text, Terminal version, font size and screen scaling in a [bug report](https://github.com/0xPyAI/tamil-terminal-font/issues/new).
 

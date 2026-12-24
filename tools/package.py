@@ -20,7 +20,7 @@ def package():
     for font in fonts:
         shutil.copyfile(ROOT / "fonts" / font.name, font)
     bundle = OUTPUT / f"TamilTerminalMono-{RELEASE}.zip"
-    files = [*fonts, ROOT / "INSTALL.txt", ROOT / "OFL.txt"]
+    files = [*fonts, ROOT / "Preview.html", ROOT / "INSTALL.txt", ROOT / "OFL.txt"]
     with ZipFile(bundle, "w") as archive:
         for path in files:
             info = ZipInfo(path.name, date_time=(2026, 12, 23, 0, 0, 0))

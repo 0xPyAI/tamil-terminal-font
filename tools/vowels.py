@@ -1,9 +1,9 @@
-"""Draw the long i sign at terminal sizes without compressing its opening."""
+"""Open the loops in the long i sign, independent vowels and aytham."""
 
 from typing import NamedTuple
 
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+from outlines import continue_contour, oval, replace_contours
 
 
 class Loop(NamedTuple):
@@ -101,20 +101,204 @@ def fit_long_i(glyph, text, bold):
     for i, end in enumerate(glyph.endPtsOfContours):
         points = glyph.coordinates[start : end + 1]
         if len(points) in (44, 48) and (low or max(y for _, y in points) > 1500):
-            matches.append((i, start, end + 1, points))
+            matches.append((i, points))
         start = end + 1
     if len(matches) != 1:
         raise ValueError(f"Unexpected long i contour for {text}")
-    i, start, stop, points = matches[0]
-    sign = draw_hook(points, low, bold)
-    shift = len(sign.coordinates) - len(points)
-    glyph.coordinates = GlyphCoordinates(
-        [*glyph.coordinates[:start], *sign.coordinates, *glyph.coordinates[stop:]]
-    )
-    glyph.flags = glyph.flags[:start] + sign.flags + glyph.flags[stop:]
-    glyph.endPtsOfContours = [
-        *glyph.endPtsOfContours[:i],
-        *(end + start for end in sign.endPtsOfContours),
-        *(end + shift for end in glyph.endPtsOfContours[i + 1 :]),
-    ]
-    glyph.numberOfContours = len(glyph.endPtsOfContours)
+    i, points = matches[0]
+    replace_contours(glyph, i, i + 1, draw_hook(points, low, bold))
+
+
+def draw_o(points, flags, au, bold):
+    """Open the left bowl while preserving the outer arch and the join below."""
+    # The first contour is shared. In ஔ it occupies only half of a cell.
+    # Points 84 and 97 are the outer arch's extrema, 80 and 72 the bowl's.
+    points = list(points)
+    left, bottom, top = points[84][0], points[80][1], points[72][1]
+    width = 274 if au else 425 if bold else 418
+    right, cx = left + width, left + width / 2
+    gap = (17 if bold else 40) if au else 50
+    # Make room by moving the adjacent hook, tapering the adjustment to
+    # zero where it meets the tail. Keep the arch's right edge fixed.
+    hook, edge = points[28][0], points[97][0]
+    shift = right + gap - hook
+    for i in range(46):
+        x, y = points[i]
+        taper = max(0, min(1, (y + 20) / 250))
+        points[i] = x + shift * taper * (edge - x) / (edge - hook), y
+
+    pen = TTGlyphPen(None)
+    pen.moveTo(points[0])
+    continue_contour(pen, points, flags, 1, 47)
+    join = left + (0.282 if bold else 0.26) * width
+    pen.qCurveTo(points[48], points[49], (join + 19, 931), (join, top - 51))
+    pen.qCurveTo((left + 0.374 * width, top), (cx + 0.037 * width, top))
+    pen.qCurveTo((right - 0.19 * width, top), (right, 718), (right, 546))
+    pen.qCurveTo((right, 349), (cx + 0.287 * width, bottom), (cx, bottom))
+    pen.qCurveTo((left + 0.18 * width, bottom), (left, 337), points[84])
+    continue_contour(pen, points, flags, 85, 97)
+    pen.qCurveTo(*points[98:102], points[0])
+    pen.closePath()
+    cy = (bottom + top) / 2
+    if au:
+        oval(pen, cx + (21 if bold else 25), cy - 13, 143, 312, 0.48)
+    else:
+        oval(pen, cx, cy, 192 if bold else 209, 369 if bold else 412, 0.48)
+    return pen.glyph()
+
+
+def draw_long_o_tail(points, flags, bold):
+    """The extra counter below the baseline distinguishes ஓ from ஒ."""
+    left, right = points[47][0] - 16, points[4][0] + 17
+    cx, top = points[0]
+    cx -= 4
+    pen = TTGlyphPen(None)
+    pen.moveTo((cx, top))
+    pen.qCurveTo((cx + 0.34 * (right - cx), top), (right, 20), (right, -132))
+    pen.qCurveTo((right, -208), (right - 31, points[25][1] + 9))
+    # The return to the body and the bottom edge stay on the original path.
+    continue_contour(pen, points, flags, 27, 41)
+    pen.qCurveTo((left + 0.316 * (right - left), -429), (left, -321), (left, -145))
+    pen.qCurveTo((left, 12), (left + 0.297 * (right - left), top), (cx, top))
+    pen.closePath()
+    oval(pen, cx + 4, -150 if bold else -170, 184 if bold else 205, 273 if bold else 302, 0.51)
+    return pen.glyph()
+
+
+def fit_o(glyph, text, bold):
+    if glyph.endPtsOfContours[:2] != [101, 152 if text == "ஓ" else 131]:
+        raise ValueError(f"Unexpected independent vowel contours for {text}")
+    if text == "ஓ":
+        tail = draw_long_o_tail(glyph.coordinates[102:], glyph.flags[102:], bold)
+        replace_contours(glyph, 1, 2, tail)
+    body = draw_o(glyph.coordinates[:102], glyph.flags[:102], text == "ஔ", bold)
+    replace_contours(glyph, 0, 1, body)
+
+
+class Curl(NamedTuple):
+    """Landmarks on the first contour of the pinned Noto Tamil outlines."""
+
+    size: int
+    join: int
+    right: int
+    bottom: int
+    left: int
+    last_on_curve: int
+
+
+CURLS = {
+    "அ": Curl(84, 36, 57, 62, 66, 83),
+    "ஆ": Curl(84, 36, 57, 62, 66, 83),
+    "இ": Curl(148, 100, 122, 126, 130, 145),
+    "உ": Curl(68, 36, 57, 60, 64, 64),
+    "ஊ": Curl(70, 38, 59, 62, 66, 66),
+    "ஐ": Curl(142, 40, 60, 63, 67, 138),
+}
+
+
+def open_crossing(points, bold):
+    """Give both lower loops of இ room while keeping the centre of the arch fixed."""
+    width, height, shift = (39, 35, 34) if bold else (16.5, 3.75, 24)
+    for i in range(65, 90):
+        x, y = points[i]
+        factor = min(1, abs(i - 77) / 3)
+        dx = width * factor * (1 if i < 77 else -1) * max(0, 1 - abs(y + 99) / 340)
+        dy = height * factor * min(1, max(-1, (y + 86) / 180))
+        points[i] = x + dx, y + dy
+    for start, sign in ((23, 1), (141, -1)):
+        for i in range(start, start + 5):
+            x, y = points[i]
+            points[i] = x + sign * shift * max(0, 1 - abs(y + 130) / 255), y
+
+
+def draw_curl(points, flags, text, bold):
+    """Separate the small counter from the return stroke of the upper curl."""
+    curl = CURLS[text]
+    right, left, bottom = curl.right, curl.left, curl.bottom
+    x0 = points[left][0]
+    x1, y1 = points[right]
+    width = x1 - x0
+    top = points[0 if text in "உஊ" else left + 4][1]
+    if text == "இ":
+        open_crossing(points, bold)
+    if text == "ஆ":
+        # The top stroke otherwise disappears into the right side of the bowl.
+        if bold:
+            x1 += 10
+            for i in range(right, bottom):
+                x, y = points[i]
+                points[i] = x + 10 * min(1, (bottom - i) / 2), y
+        else:
+            for i in range(bottom + 1, left + 4):
+                x, y = points[i]
+                points[i] = x - 32 * min(1, (i - bottom) / 3, (left + 4 - i) / 3), y
+
+    pen = TTGlyphPen(None)
+    pen.moveTo(points[0])
+    continue_contour(pen, points, flags, 1, curl.join)
+    x, y = points[curl.join]
+    pen.qCurveTo((x + 0.126 * width, y - 57), (x1, y1 + 94), points[right])
+    continue_contour(pen, points, flags, right + 1, curl.last_on_curve)
+    if curl.last_on_curve < curl.size - 1:
+        pen.qCurveTo(*points[curl.last_on_curve + 1 :], points[0])
+    pen.closePath()
+
+    cx, cy = (x0 + x1) / 2, (top + points[bottom][1]) / 2
+    if text == "ஆ":
+        oval(pen, cx + 23, cy - 19, 155, 361, 0.464)
+    elif text == "உ":
+        oval(
+            pen, cx if bold else cx + 10, cy if bold else cy - 23, 193, 309 if bold else 375, 0.464
+        )
+    elif text == "ஊ":
+        oval(pen, cx + 32, cy - 19, 155 if bold else 128, 334, 0.464)
+    else:
+        oval(pen, cx, cy - 23, 193, 343 if bold and text != "ஐ" else 375, 0.464)
+    return pen.glyph()
+
+
+def draw_long_u_bowl(points, flags, bold):
+    """Keep the right-hand curl of ஊ clear of the two adjacent stems."""
+    pen = TTGlyphPen(None)
+    pen.moveTo(points[0])
+    continue_contour(pen, points, flags, 1, 15)
+    pen.qCurveTo(*points[16:19], (points[19][0], 827))
+    pen.qCurveTo(points[37], points[38])
+    for i in range(39, 43):
+        x, y = points[i]
+        points[i] = x + (-6 if bold else 10), y
+    pen.qCurveTo(*points[39:42])
+    pen.qCurveTo(*points[42:44], points[0])
+    pen.closePath()
+    if bold:
+        oval(pen, 664, 650, 134, 263, 0.473)
+    else:
+        oval(pen, 672, 631, 144, 290, 0.473)
+    return pen.glyph()
+
+
+def fit_independent_vowel(glyph, text, bold):
+    """Refit the base before drawing the right-hand mark of ஔ."""
+    ends = glyph.endPtsOfContours
+    if text in ("ஒ", "ஓ", "ஔ"):
+        fit_o(glyph, text, bold)
+    elif text == "ஃ" and bold:
+        # Expand only the three counters, centred in their original rings.
+        if ends != [15, 27, 43, 55, 71, 83]:
+            raise ValueError("Unexpected aytham contours")
+        for index in (1, 3, 5):
+            start, stop = ends[index - 1] + 1, ends[index] + 1
+            xs = [x for x, _ in glyph.coordinates[start:stop]]
+            cx = (min(xs) + max(xs)) / 2
+            for i in range(start, stop):
+                x, y = glyph.coordinates[i]
+                glyph.coordinates[i] = round(cx + 1.57 * (x - cx)), y
+    elif text in CURLS and (bold or text != "ஐ"):
+        size = CURLS[text].size
+        if ends[0] + 1 != size or (text == "ஊ" and ends != [69, 113, 125]):
+            raise ValueError(f"Unexpected upper curl for {text}")
+        if text == "ஊ":
+            right = draw_long_u_bowl(list(glyph.coordinates[70:114]), glyph.flags[70:114], bold)
+            replace_contours(glyph, 1, 2, right)
+        body = draw_curl(list(glyph.coordinates[:size]), glyph.flags[:size], text, bold)
+        replace_contours(glyph, 0, 1, body)

@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 
 import uharfbuzz as hb
+from bowls import fit_bowls
 from compact import UNIT
 from fontTools import subset
 from fontTools.otlLib import builder as otl
@@ -19,9 +20,12 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.instancer import instantiateVariableFont
+from grantha import fit_grantha
 from marks import fit_anusvara, fit_pulli, position_anusvara
+from nasals import fit_nasal
+from signs import fit_signs
 from spacing import EDGE, MAX_SPARE
-from vowels import fit_long_i
+from vowels import fit_independent_vowel, fit_long_i
 
 SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
 WEIGHT = int(sys.argv[5])
@@ -340,8 +344,14 @@ for name in order + new_names:
         continue
     cells = cell_count(text) if text else int(hmtx[name][0] != 0)
     glyph, xform[name] = fit(name, text, cells)
-    if text and text.endswith("ீ"):
-        fit_long_i(glyph, text, WEIGHT == 700)
+    if text:
+        if text.endswith("ீ"):
+            fit_long_i(glyph, text, WEIGHT == 700)
+        fit_independent_vowel(glyph, text, WEIGHT == 700)
+        fit_nasal(glyph, text, WEIGHT == 700)
+        fit_grantha(glyph, text, WEIGHT == 700)
+        fit_signs(glyph, text, WEIGHT == 700)
+        fit_bowls(glyph, text, WEIGHT == 700)
     glyf[name] = glyph
     glyph.recalcBounds(glyf)
     if text in ("ட", "ட்", "ப", "ப்", "ர", "ர்"):

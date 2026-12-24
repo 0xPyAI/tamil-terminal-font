@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Tamil Terminal Mono · Preview</title>
+<style>
+@font-face {
+  font-family: TTM;
+  src: url("TamilTerminalMono-Regular.ttf") format("truetype"), url("fonts/TamilTerminalMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+}
+@font-face {
+  font-family: TTM;
+  src: url("TamilTerminalMono-Bold.ttf") format("truetype"), url("fonts/TamilTerminalMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+* { box-sizing: border-box }
+:root { --ink:#192b2c; --muted:#506566; --green:#116651; --line:#ced6d0; --size:26px; --width:0 }
+body { margin:0; background:#f5f5ef; color:var(--ink); font:16px/1.55 "Segoe UI", "Nirmala UI", sans-serif }
+body:lang(ta) { line-height:1.8; font-size:15px }
+main { max-width:1056px; margin:0 auto; padding:clamp(18px,4vw,48px) clamp(16px,4vw,40px) }
+header, .row, .controls, #status, .brand { display:flex; align-items:center; gap:14px }
+header, .row, .controls { justify-content:space-between; flex-wrap:wrap }
+.brand { gap:16px }
+.logo { flex:none; width:52px; height:52px; border-radius:14px; background:var(--green); color:#fff;
+        display:flex; align-items:center; justify-content:center; gap:3px; font:400 33px TTM,monospace }
+.logo::after { content:""; align-self:flex-end; margin-bottom:11px; width:8px; height:4px; background:#f6cc88 }
+h1, h2, p, pre { margin:0 }
+h1 { font-size:clamp(21px,3vw,30px); line-height:1.2; letter-spacing:-.035em }
+h2, label, summary { font-size:1em; font-weight:650 }
+small, .hint, #status { color:var(--muted); font-size:.89em }
+button, input, textarea { font:inherit; color:inherit }
+button, summary, input[type=range] { cursor:pointer }
+button { border:1px solid var(--line); background:transparent; border-radius:9px; padding:6px 14px; font-size:.9em; font-weight:600 }
+button:hover { background:#e6ede7 }
+button[aria-pressed=true] { border-color:var(--green); background:var(--green); color:#fff }
+:focus-visible { outline:3px solid #c16228; outline-offset:4px }
+#status { gap:8px; margin:20px 0; padding-top:18px; border-top:1px solid var(--line) }
+#status::before { content:""; width:9px; height:9px; border-radius:50%; background:currentColor; flex:none }
+#status.ready { color:var(--green) }
+#status.error { color:#a3351c }
+.choices { display:flex; gap:6px; flex-wrap:wrap }
+textarea {
+  display:block; margin:12px 0 0; resize:vertical; width:100%; min-height:68px; padding:12px 15px; border:1px solid #b6c4bb;
+  background:#fff; font:400 18px/1.55 TTM,monospace; border-radius:10px;
+}
+.controls { padding:19px 0 21px; align-items:flex-end; gap:16px 32px }
+.slider { flex:1; min-width:200px }
+output { font:600 .92em "Segoe UI", sans-serif; color:var(--green); font-variant-numeric:tabular-nums }
+input[type=range] { width:100%; margin:10px 0 0; display:block; accent-color:var(--green); height:18px }
+.samples { border-radius:14px; background:#102225; color:#f2f5ef; overflow:hidden }
+.sample { padding:22px clamp(16px,3vw,30px) 26px }
+.sample + .sample { border-top:1px solid #344547 }
+.sample h2 { color:#a0dcca; font-size:.88em; display:flex; gap:9px; align-items:baseline }
+.sample h2 span { color:#b9c8cc; font:400 13px TTM,monospace }
+.sample + .sample h2 { color:#ffcf90 }
+.specimen {
+  margin-top:10px; white-space:pre-wrap; overflow-wrap:anywhere; font:400 var(--size)/1.48 TTM,monospace;
+  font-variation-settings:"TAML" var(--width); font-synthesis:none;
+}
+#bold { font-weight:700 }
+.hint { margin:14px 0 }
+details { margin:22px 0; border-top:1px solid var(--line); padding-top:16px }
+summary { color:var(--green) }
+pre { overflow:auto; background:#e4eae4; color:#203536; padding:18px; font:15px/1.5 TTM,monospace; border-radius:10px }
+[hidden] { display:none }
+@media (max-width:600px) {
+  .brand { gap:10px }
+  .logo { width:42px; height:42px; font-size:26px }
+  .slider { min-width:100% }
+  button { padding:6px 10px }
+  header { align-items:flex-start }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo" lang="ta" aria-hidden="true">அ</div>
+      <div>
+        <h1 lang="en">Tamil Terminal Mono</h1>
+        <small data-ta="எழுத்துரு முன்னோட்டம் · 1.6.0">Offline font preview · 1.6.0</small>
+      </div>
+    </div>
+    <button type="button" id="language" lang="ta">தமிழ்</button>
+  </header>
+  <p id="status" role="status"><span>Loading fonts…</span></p>
+  <noscript>Enable JavaScript to compare both fonts here. You can also open either TTF directly in Windows.</noscript>
+  <div class="row">
+    <label for="input" data-ta="உங்கள் உரை">Your text</label>
+    <div class="choices">
+      <button type="button" data-sample="words" data-ta="சொற்கள்">Words</button>
+      <button type="button" data-sample="letters" data-ta="எழுத்துகள்">Letters</button>
+      <button type="button" data-sample="code" data-ta="நிரல்">Code</button>
+    </div>
+  </div>
+  <textarea id="input" rows="2" spellcheck="false" autocorrect="off" autocomplete="off" aria-describedby="privacy" lang="ta"></textarea>
+  <div class="controls">
+    <div class="slider">
+      <div class="row"><label for="size" data-ta="எழுத்தளவு">Text size</label><output id="pixels" for="size">26 px</output></div>
+      <input type="range" min="12" max="56" value="26" id="size">
+    </div>
+    <div class="slider">
+      <div class="row"><label for="width" data-ta="தமிழ் எழுத்துகளின் குறுக்கம்">Tamil compactness</label><output id="axis" for="width">0 / 100</output></div>
+      <input type="range" min="0" max="100" step="1" value="0" id="width">
+    </div>
+    <button type="button" id="reset" data-ta="மீட்டமை">Reset</button>
+  </div>
+  <div class="samples" id="samples" hidden>
+    <section class="sample">
+      <h2 lang="en">Regular <span>400</span></h2>
+      <p class="specimen" id="regular" lang="ta"></p>
+    </section>
+    <section class="sample">
+      <h2 lang="en">Bold <span>700</span></h2>
+      <p class="specimen" id="bold" lang="ta"></p>
+    </section>
+  </div>
+  <p class="hint" data-ta="குறுக்கத்தின் அளவைக் கூட்டினால் பு, டி, கு போன்ற 31 வடிவங்கள் குறுகும். ஆங்கில எழுத்துகளின் அகலம் மாறாது. Windows Terminal-இல் இடைவெளி சற்று மாறலாம்.">Increase compactness to narrow 31 forms such as பு, டி and கு. English stays the same width. Spacing can differ in Windows Terminal.</p>
+  <details>
+    <summary data-ta="Windows Terminal அமைப்புகள்">Windows Terminal settings</summary>
+    <p class="hint" data-ta="இரண்டு எழுத்துருக்களையும் நிறுவிய பிறகு, இந்த மதிப்புகளை உங்கள் சுயவிவரத்தின் font பகுதியில் சேர்க்கலாம். ஏற்கெனவே உள்ள மற்ற அமைப்புகளை வைத்துக்கொள்ளுங்கள். எழுத்தளவு மாற்றம் இந்தப் பக்கத்திற்கு மட்டுமே பொருந்தும்.">After installing both fonts, you can merge these values into the font section of your profile. Keep your other settings. The size slider only changes this page.</p>
+    <pre id="config" lang="en"></pre>
+  </details>
+  <p id="privacy" class="hint" data-ta="நீங்கள் தட்டச்சு செய்யும் உரை இந்தப் பக்கத்தில் மட்டுமே இருக்கும். இந்தப் பக்கம் எழுத்துருக்களை நிறுவவோ அமைப்புகளை மாற்றவோ செய்யாது.">Text stays on this page. The preview leaves installed fonts and system settings unchanged.</p>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const messages = {
+  loading: ["Loading fonts…", "எழுத்துருக்கள் ஏற்றப்படுகின்றன…"],
+  ready: ["Both fonts loaded from this folder", "இரண்டு எழுத்துருக்களும் இந்தக் கோப்புறையிலிருந்து ஏற்றப்பட்டன"],
+  error: ["Extract the entire ZIP and keep Preview.html beside both TTF files. Reopen this page to retry.",
+          "ZIP கோப்பை முழுவதும் பிரித்தெடுத்து, Preview.html மற்றும் இரு TTF கோப்புகளையும் ஒரே கோப்புறையில் வைத்து மீண்டும் திறக்கவும்."]
+};
+const presets = {
+  words: "வணக்கம், உலகம்!   சென்னை   எண்ணெய்   ஔவையார்\nபுதுப்பிப்பு   கிண்டி   குடில்   நீர்   மீன்   வீடு",
+  letters: "அ ஆ இ ஈ உ ஊ எ ஏ ஐ ஒ ஓ ஔ ஃ\nகெ கே கை கொ கோ கௌ  ·  ண ன ண் ன்  ·  ஷ ஜ ஹ ஸ க்ஷ",
+  code: "PS> Write-Output \"வணக்கம், சென்னை!\"\nதமிழ்.txt   [கோப்பு]   status = \"வெற்றி\"   ௧௨௩ 123"
+};
+const labels = [...document.querySelectorAll("[data-ta]")].map(el => [el, el.textContent]);
+let tamil = false;
+let state = "loading";
+function statusText() {
+  byId("status").className = state;
+  byId("status").firstElementChild.textContent = messages[state][Number(tamil)];
+}
+byId("language").addEventListener("click", () => {
+  tamil = !tamil;
+  document.documentElement.lang = tamil ? "ta" : "en";
+  for (const [el, english] of labels) el.textContent = tamil ? el.dataset.ta : english;
+  byId("language").lang = tamil ? "en" : "ta";
+  byId("language").textContent = tamil ? "English" : "தமிழ்";
+  statusText();
+});
+const field = byId("input");
+const size = byId("size");
+const width = byId("width");
+const choices = document.querySelectorAll("[data-sample]");
+function updateText() {
+  for (const id of ["regular", "bold"]) byId(id).textContent = field.value || "\u00a0";
+  for (const btn of choices) btn.setAttribute("aria-pressed", String(field.value === presets[btn.dataset.sample]));
+}
+function updateControls() {
+  byId("pixels").value = size.value + " px";
+  size.setAttribute("aria-valuetext", byId("pixels").value);
+  byId("axis").value = width.value + " / 100";
+  byId("samples").style.setProperty("--size", size.value + "px");
+  byId("samples").style.setProperty("--width", width.value);
+  const font = {face:"Tamil Terminal Mono", axes:{TAML:Number(width.value)}};
+  byId("config").textContent = JSON.stringify({font}, null, 2);
+}
+function reset() {
+  field.value = presets.words;
+  size.value = 26;
+  width.value = 0;
+  updateText();
+  updateControls();
+}
+for (const btn of choices) btn.addEventListener("click", () => {
+  field.value = presets[btn.dataset.sample];
+  updateText();
+});
+field.addEventListener("input", updateText);
+for (const range of [size, width]) range.addEventListener("input", updateControls);
+byId("reset").addEventListener("click", reset);
+reset();
+async function checkFonts() {
+  try {
+    for (const weight of [400, 700]) {
+      const loaded = await document.fonts.load(weight + " 26px TTM", "அ தமிழ் ABC");
+      if (!loaded.some(font => font.status === "loaded" && Number(font.weight) === weight)) throw Error();
+    }
+    state = "ready";
+    byId("samples").hidden = false;
+  } catch {
+    state = "error";
+  }
+  statusText();
+}
+checkFonts();
+</script>
+</body>
+</html>

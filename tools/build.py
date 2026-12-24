@@ -20,8 +20,8 @@ from supplement import add_supplement
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.5.0"
-VERSION = "1.500"  # TrueType version, shared by both styles.
+RELEASE = "1.6.0"
+VERSION = "1.600"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"
