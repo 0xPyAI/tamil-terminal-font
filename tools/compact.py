@@ -8,7 +8,7 @@ from fontTools.ttLib.tables.TupleVariation import TupleVariation
 TAG = "TAML"
 REGIONS = ({TAG: (-1, -1, 0)}, {TAG: (0, 1, 1)})
 # Width removed at the default and compact masters per level, in font units.
-BALANCED, COMPACT = 48, 80
+BALANCED, COMPACT = 40, 80
 
 # Compare the wide fit to the original Regular ink at Noto wdth 72. Ignore
 # differences below 120 units and group the remaining excess in steps of 80.

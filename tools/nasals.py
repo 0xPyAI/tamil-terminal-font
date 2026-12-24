@@ -5,7 +5,16 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from outlines import continue_contour, oval, replace_contours
 
 
-def first_counter(pen, x, y, pitch, bold):
+def bold_bearings(width, dx, text):
+    """Give the short and tall openings the same correction in a tight row."""
+    if text in ("ண", "ண்", "ணீ"):
+        return width + 8, dx
+    if text in ("ன", "ன்", "ணே"):
+        return width + 8, dx + 10
+    return width, dx
+
+
+def first_counter(pen, x, y, pitch, bold, text):
     """Round counter inside the short first bowl."""
     if pitch < 310:
         width, height, dx = 136, 355 if bold else 391, 26
@@ -18,10 +27,22 @@ def first_counter(pen, x, y, pitch, bold):
             height = 344 if bold else 391
         dx = 9 if bold else -9
     dy = -19 if bold and pitch >= 310 else 16
+    if bold:
+        width, dx = bold_bearings(width, dx, text)
+        if text in ("ண", "ண்"):
+            dy += 17
+    else:
+        if text in ("ன", "ன்", "னொ"):
+            width -= 10
+            dx -= 7
+            height += 32 if text != "னொ" else 0
+        if text == "னெ":
+            width -= 10
+            dy += 12
     oval(pen, x + dx, y + dy, width, height, 0.485)
 
 
-def tall_counters(pen, count, pitch, bottom, shoulder, bold):
+def tall_counters(pen, count, pitch, bottom, shoulder, bold, text):
     """Cut equally spaced teardrops, keeping the divider between them intact."""
     # Width and bearing must change together. At small pitches a shift of
     # one counter towards its neighbour can join both openings on screen.
@@ -33,6 +54,24 @@ def tall_counters(pen, count, pitch, bottom, shoulder, bold):
         width, dx = (179, 0) if bold else (168, -17 if pitch < 346 else 0)
     else:
         width, dx = max(190, pitch * (0.345 if bold else 0.424)), 0
+    if bold:
+        width, dx = bold_bearings(width, dx, text)
+    if text == "ணீ":
+        # Keep the thin walls on either side of the two tall openings
+        # equally visible when the base expands under the hook.
+        width += 6 if bold else -6
+        dx -= 9 if bold else 4
+    if not bold:
+        if text in ("ன", "ன்", "ணே"):
+            width += 12
+        elif text == "னீ":
+            width -= 8
+            dx += 12
+        elif text == "னா":
+            dx += 10
+        elif text == "ணா":
+            dx -= 6
+            width -= 14
     height = 549 if pitch < 390 else 571 if pitch <= 465 else 646
     dy = 13 if pitch < 390 else 16 if bold else -19
     low = bottom + (172 if bold else 137)
@@ -53,7 +92,7 @@ def tall_counters(pen, count, pitch, bottom, shoulder, bold):
         pen.closePath()
 
 
-def draw_nasal(points, flags, count, bold):
+def draw_nasal(points, flags, count, bold, text):
     # Keep the source section between the two sides of the final arch.
     # For ு and ூ that section includes the entire descending stroke.
     join = 54 if count == 3 else 29
@@ -101,8 +140,8 @@ def draw_nasal(points, flags, count, bold):
     p.qCurveTo((0.791 * pitch + inset, bottom + height), (right, 557), (right, 410))
     p.qCurveTo((right, 224), (0.733 * pitch + inset, bottom), (first, bottom))
     p.closePath()
-    first_counter(p, first, bottom + height / 2, pitch, bold)
-    tall_counters(p, count, pitch, bottom, shoulder, bold)
+    first_counter(p, first, bottom + height / 2, pitch, bold, text)
+    tall_counters(p, count, pitch, bottom, shoulder, bold, text)
     return pen.glyph()
 
 
@@ -118,10 +157,11 @@ def fit_nasal(glyph, text, bold):
             points = glyph.coordinates[start : end + 1]
             # Wider Regular drawings already have room for Noto's open bowls.
             right = 41 if count == 3 else 16
-            if not bold and points[right][0] - points[4][0] >= 470 * count:
+            if not bold and points[right][0] - points[4][0] >= 500 * count:
                 return
             flags = glyph.flags[start : end + 1]
-            replace_contours(glyph, index, index + 1, draw_nasal(points, flags, count, bold))
+            drawing = draw_nasal(points, flags, count, bold, text)
+            replace_contours(glyph, index, index + 1, drawing)
             return
         start = end + 1
     raise ValueError(f"Unexpected nasal contour for {text}")

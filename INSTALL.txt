@@ -1,4 +1,4 @@
-Tamil Terminal Mono 1.7.0
+Tamil Terminal Mono 1.8.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Try it offline / எழுத்துரு முன்னோட்டம்
@@ -6,10 +6,12 @@ Try it offline / எழுத்துரு முன்னோட்டம்
 Extract the entire ZIP. Open Preview.html in a browser to compare the two
 weights with your own text before installing. Keep both TTF files beside
 Preview.html. The preview leaves your Terminal settings unchanged.
+Choose Clarity to compare the letter shapes in மணீஷ் and ஹூஸ்டன்.
 
 ZIP கோப்பை முழுவதுமாகப் பிரித்தெடுத்து Preview.html கோப்பை உலாவியில் திறக்கவும்.
 இரண்டு TTF கோப்புகளும் அதே கோப்புறையில் இருக்க வேண்டும். நிறுவும் முன்பே
 உங்கள் உரையைத் தட்டச்சு செய்து இரு எழுத்துருக்களையும் ஒப்பிட்டுப் பார்க்கலாம்.
+மணீஷ், ஹூஸ்டன் போன்ற சொற்களை ஒப்பிடத் தெளிவு என்பதைத் தேர்ந்தெடுக்கவும்.
 இணைய இணைப்பு தேவையில்லை.
 
 Windows installation

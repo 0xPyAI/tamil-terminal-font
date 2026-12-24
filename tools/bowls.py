@@ -99,12 +99,35 @@ def draw_lower(points, flags, bold, text):
     if text == "லொ" and not bold:
         # Keep the outer wall of the loop visible as the base widens.
         dx -= 8
+    if text == "ளௌ":
+        # Separate the curl from the foot of the post on the right.
+        dx -= 5
+        dy += 12 if bold else 24
     oval(pen, cx + dx, cy + dy, width, height, 0.485)
     return pen.glyph()
 
 
+def open_descender(glyph):
+    """Open the long horizontal loop below the baseline in Bold து, றூ, etc."""
+    # The compressed descender has only 102 units of white space in து.
+    # Take a little ink from each bar, keeping the joins, the baseline
+    # and the bottom of the stroke fixed. Use the same map for every
+    # point so the separate right stem still meets the top bar.
+    for i, (x, y) in enumerate(glyph.coordinates):
+        if -429 < y < 0:
+            if y >= -163:
+                shift = -y / 163
+            elif y <= -275:
+                shift = -(429 + y) / 154
+            else:
+                shift = (y + 219) / 56
+            glyph.coordinates[i] = x, round(y + 26 * shift)
+
+
 def fit_bowls(glyph, text, bold):
     """Find the base after the side signs have been replaced."""
+    if bold and text[0] in "ஞணதநனறல" and text[1:] in ("ு", "ூ"):
+        open_descender(glyph)
     if text.startswith("க்ஷ") or text in ("கு", "து", "தூ"):
         return
     stacked = text[0] in "கசத௧௪௬௯௲"
@@ -125,7 +148,7 @@ def fit_bowls(glyph, text, bold):
                 widen_upper(points, text, bold)
                 for i, point in enumerate(points, start):
                     glyph.coordinates[i] = point
-            elif points[-4][0] - points[4][0] < (470 if bold else 431):
+            elif points[-4][0] - points[4][0] < (520 if bold else 431):
                 drawing = draw_lower(points, glyph.flags[start : end + 1], bold, text)
                 replace_contours(glyph, index, index + 1, drawing)
             return

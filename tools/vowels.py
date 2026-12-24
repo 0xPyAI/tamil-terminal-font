@@ -109,6 +109,32 @@ def fit_long_i(glyph, text, bold):
     replace_contours(glyph, i, i + 1, draw_hook(points, low, bold))
 
 
+def widen_under_hook(glyph, text, bold):
+    """Recover room under the long-i overhang, keeping its loop round."""
+    # டீ sits inside its base. The diagonal of ஷ and the tall return
+    # of Bold ஸ need their existing clearance from the hook.
+    if text in ("டீ", "ஷீ", "க்ஷீ") or (bold and text == "ஸீ"):
+        return
+    points = glyph.coordinates
+    xs = [x for x, y in points if y < 1350]
+    left, right = min(xs), max(xs)
+    overhang = max(x for x, _ in points) - right
+    if not 0 < overhang < 110:
+        raise ValueError(f"Unexpected long-i overhang in {text}")
+    fraction = 0.8
+    if text == "ணீ" or (text == "ஹீ" and not bold):
+        fraction = 1
+    elif bold and text in ("னீ", "ஹீ"):
+        fraction = 0.5
+    # Spread the entire bottom of ணீ to the width of ண. Displace the
+    # joining stroke progressively less as it curves up into the loop.
+    for i, (x, y) in enumerate(points):
+        taper = max(0, min(1, (1350 - y) / 150))
+        if text == "ணீ" and i <= glyph.endPtsOfContours[3]:
+            taper = 1
+        points[i] = x + round((x - left) * overhang / (right - left) * taper * fraction), y
+
+
 def draw_o(points, flags, au, bold):
     """Open the left bowl while preserving the outer arch and the join below."""
     # The first contour is shared. In ஔ it occupies only half of a cell.
@@ -245,13 +271,20 @@ def draw_curl(points, flags, text, bold):
 
     cx, cy = (x0 + x1) / 2, (top + points[bottom][1]) / 2
     if text == "ஆ":
-        oval(pen, cx + 23, cy - 19, 155, 361, 0.464)
+        if bold:
+            oval(pen, cx + 27, cy - 52, 163, 336, 0.464)
+        else:
+            oval(pen, cx + 23, cy - 19, 155, 361, 0.464)
     elif text == "உ":
         oval(
             pen, cx if bold else cx + 10, cy if bold else cy - 23, 193, 309 if bold else 375, 0.464
         )
     elif text == "ஊ":
-        oval(pen, cx + 32, cy - 19, 155 if bold else 128, 334, 0.464)
+        # Leave ink between the upper curl and the descending arch.
+        if bold:
+            oval(pen, cx + 24, cy - 52, 143, 309, 0.464)
+        else:
+            oval(pen, cx + 24, cy - 19, 136, 334, 0.464)
     else:
         oval(pen, cx, cy - 23, 193, 343 if bold and text != "ஐ" else 375, 0.464)
     return pen.glyph()

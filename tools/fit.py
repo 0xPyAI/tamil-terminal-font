@@ -10,6 +10,7 @@ from pathlib import Path
 import uharfbuzz as hb
 from bowls import fit_bowls
 from compact import BALANCED, COMPACT, LEVELS
+from details import fit_sign
 from fontTools import subset
 from fontTools.otlLib import builder as otl
 from fontTools.pens.boundsPen import BoundsPen
@@ -23,9 +24,9 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from grantha import fit_grantha
 from marks import fit_anusvara, fit_pulli, position_anusvara
 from nasals import fit_nasal
-from signs import fit_signs, widen_base
+from signs import fit_signs, fit_split_vowel, widen_base
 from spacing import EDGE, MAX_SPARE
-from vowels import fit_independent_vowel, fit_long_i
+from vowels import fit_independent_vowel, fit_long_i, widen_under_hook
 
 SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
 WEIGHT = int(sys.argv[5])
@@ -235,6 +236,16 @@ def compact_drawing(text, glyph):
     wide = [x for x, _ in glyph.coordinates]
     balanced = narrow_drawing(text, glyph, level * BALANCED)
     compact = narrow_drawing(text, glyph, level * COMPACT)
+    if text == "கூ" and WEIGHT == 700:
+        # Refit the turn of the right-hand loop at all three widths.
+        # Avoid a thin spot where it meets the crossbar on the left.
+        if glyph.endPtsOfContours != [56, 95]:
+            raise ValueError("Unexpected long-u loop in கூ")
+        for drawing in (wide, balanced, compact):
+            left, right = drawing[34], drawing[40]
+            for i in range(32, 45):
+                t = max(0, min(1, (drawing[i] - left) / (right - left)))
+                drawing[i] += round(48 * t) - 32
     for i, x in enumerate(balanced):
         glyph.coordinates[i] = x, glyph.coordinates[i][1]
 
@@ -387,6 +398,10 @@ for name in order + new_names:
         fit_bowls(glyph, text, WEIGHT == 700)
         widened = widen_base(glyph, text, WEIGHT == 700)
         raise_body(glyph, text, widened)
+        fit_split_vowel(glyph, text, WEIGHT == 700)
+        if text.endswith("ீ"):
+            widen_under_hook(glyph, text, WEIGHT == 700)
+        glyph = fit_sign(glyph, text, WEIGHT == 700)
     glyf[name] = glyph
     glyph.recalcBounds(glyf)
     if text in ("ட", "ட்", "ப", "ப்", "ர", "ர்"):

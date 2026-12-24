@@ -239,6 +239,17 @@ def fit_signs(glyph, text, bold):
         replace_contours(glyph, len(ends) - 2, len(ends), drawing)
 
 
+def trim_bar(points, start, trim):
+    """Shorten the aa bar, keeping both uprights straight and parallel."""
+    if trim <= 0 or len(points) - start != 10:
+        raise ValueError("Unexpected aa bar")
+    mid, inset = round(trim * 0.64), round(trim * 0.12)
+    shifts = (trim, 0, mid - inset, mid, trim - inset)
+    for i in range(start, start + 10):
+        x, y = points[i]
+        points[i] = x + shifts[(i - start) // 2], y
+
+
 def widen_base(glyph, text, bold):
     """Recover room for the consonant and return its body for height fitting."""
     if len(text) != 2 or text[-1] not in "ெேைொோௌ":
@@ -279,16 +290,98 @@ def widen_base(glyph, text, bold):
     if gain < threshold:
         return
     if trim:
-        # Shorten the top bar mainly at the open ends. Move the two
-        # uprights in pairs so their edges stay straight and parallel.
-        mid, inset = round(trim * 0.64), round(trim * 0.12)
-        shifts = (trim, 0, mid - inset, mid, trim - inset)
-        for i in range(stop, stop + 10):
-            x, y = points[i]
-            points[i] = x + shifts[(i - stop) // 2], y
+        trim_bar(points, stop, trim)
     left = round(gain * left / (left + right))
     for i in range(start, stop):
         x, y = points[i]
         points[i] = x - left + round((x - lo) * gain / width), y
     # The aa bar should rise with the base. Leave the au loop alone.
     return range(start, stop if sign == "ௌ" else len(points))
+
+
+def balance_sides(glyph, text, bold):
+    """Distribute the width of ௌ or a dense க்ஷ form between its three parts."""
+    ends, points = glyph.endPtsOfContours, glyph.coordinates
+    au = text.endswith("ௌ")
+    start = ends[2 if text.endswith("ோ") else 1] + 1
+    stop = ends[-3 if au else -2] + 1
+    xs = [x for x, _ in points[start:stop]]
+    left, right = min(xs), max(xs)
+    xs, ys = zip(*points[stop:])
+    after, edge = min(xs), max(xs)
+    if text[0] in "ணனளர":
+        # A projecting bar can nearly touch the length mark. Shorten only
+        # that projection, keeping a lip beyond the last upright.
+        for i in range(start, stop - 2):
+            if points[i][0] == points[i + 1][0] == right:
+                trim = min(right - points[i + 2][0] - 22, max(0, 72 - (after - right)))
+                if trim > 0:
+                    for j in (i, i + 1):
+                        points[j] = right - trim, points[j][1]
+                right -= max(0, trim)
+                break
+        else:
+            raise ValueError(f"Unexpected projecting bar in {text}")
+
+    # The fitted length mark can be wider than the entire consonant.
+    # Redraw it, keeping its counter round and the outside edge fixed.
+    if text.startswith("க்ஷ"):
+        width = (645 if bold else 681) if au else (498 if bold else 506)
+        gap = 86
+    elif text[0] == "ன":
+        width, gap = (654 if bold else 629), 72
+    elif text[0] in "ளலர":
+        width, gap = (654, 72) if bold else (639, 86)
+    else:
+        width, gap = (683 if bold else 657), 80
+    if edge - after < width + (24 if au else 1):
+        return
+    leading = max(x for x, _ in points[:start])
+    lo = left - round(max(0, left - leading - gap) * 0.68)
+    hi = max(right, edge - width - gap)
+    if text == "ரௌ":
+        # Extend the horizontal bar by moving the post and the tail.
+        # Uniform scaling would make the two uprights too heavy.
+        if stop - start != 12:
+            raise ValueError("Unexpected ர contour in ரௌ")
+        for i in (0, 1, 2, 3, 8, 9, 10, 11):
+            x, y = points[start + i]
+            points[start + i] = x + round((hi - right) * (0.8 if i < 2 else 1)), y
+    else:
+        for i in range(start, stop):
+            x, y = points[i]
+            points[i] = round(lo + (x - left) * (hi - lo) / (right - left)), y
+    if au:
+        drawing = draw_au([(edge - width, min(ys)), (edge, max(ys))], bold, False)
+        replace_contours(glyph, len(ends) - 2, len(ends), drawing)
+    else:
+        trim_bar(points, stop, edge - after - width)
+
+
+def fit_split_vowel(glyph, text, bold):
+    """Finish the consonant once its signs and neighbouring gaps are known."""
+    if text[-1] not in "ொோௌ":
+        return
+    au = text.endswith("ௌ")
+    if au or text.startswith("க்ஷ"):
+        balance_sides(glyph, text, bold)
+    if text[0] not in "மழஶ" or (not bold and (not au or text[0] == "ஶ")):
+        return
+    # The small arch on the right of ம, ழ and ஶ can fill in between
+    # two signs. Adjust the opening without moving either outer stem.
+    contour = 4 if text.endswith("ோ") else 3
+    ends, points = glyph.endPtsOfContours, glyph.coordinates
+    start, stop = ends[contour - 1] + 1, ends[contour] + 1
+    if stop - start != (15 if text[0] == "ஶ" else 16):
+        raise ValueError(f"Unexpected inner arch in {text}")
+    xs = [x for x, _ in points[start:stop]]
+    width = max(xs) - min(xs)
+    if text[0] == "ஶ":
+        target, dx = width + 42, 0
+    else:
+        target, dx = ((170 if bold else 153), -4) if au else (194, -15)
+    if width < target:
+        center = (max(xs) + min(xs)) / 2
+        for i in range(start, stop):
+            x, y = points[i]
+            points[i] = round(center + dx + (x - center) * target / width), y

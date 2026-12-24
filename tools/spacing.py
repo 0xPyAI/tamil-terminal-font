@@ -156,13 +156,13 @@ def add_spacing(font, names, compact):
         # shapes a following period in a separate run. Reduce the shift
         # when one, then two or more letters follow.
         apply(context([], source, offset(BALANCED // 2, COMPACT // 2)))
-        apply(context([], source, offset(9 - BALANCED // 2, 6 - COMPACT // 2), [forms]))
-        apply(context([], source, offset(5 - 9, 4 - 6), [forms, forms]))
+        apply(context([], source, offset(11 - BALANCED // 2, 6 - COMPACT // 2), [forms]))
+        apply(context([], source, offset(6 - 11, 4 - 6), [forms, forms]))
 
         # Let prior letters use more of the spare space at a word ending.
         # The corrections for an interior source add to the first rule.
         for distance, (ending, interior) in enumerate(
-            (((31, 34), (19, 21)), ((16, 15), (10, 10)), ((6, 5), (6, 5)))
+            (((28, 34), (19, 21)), ((15, 15), (10, 10)), ((5, 5), (5, 5)))
         ):
             adjacent = [forms] * distance + [source]
             apply(context([], forms, offset(*ending), adjacent))
@@ -171,8 +171,8 @@ def add_spacing(font, names, compact):
                 apply(context([], forms, correction, [*adjacent, forms]))
 
         # A following letter may only move left if it isn't the last one.
-        apply(context([source], forms, offset(-13, -17), [forms]))
-        apply(context([forms, source], forms, offset(-7, -8), [forms]))
+        apply(context([source], forms, offset(-9, -17), [forms]))
+        apply(context([forms, source], forms, offset(-5, -8), [forms]))
         for distance, weight in enumerate((18, 6)):
             adjacent = [forms] * distance + [source]
             dx = offset(weight, weight)

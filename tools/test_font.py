@@ -85,11 +85,11 @@ class FaceChecks:
         self.assertEqual(name.getDebugName(1), "Tamil Terminal Mono")
         self.assertEqual(name.getDebugName(2), self.style)
         self.assertEqual(name.getDebugName(4), self.full_name)
-        self.assertEqual(name.getDebugName(5), "Version 1.700")
+        self.assertEqual(name.getDebugName(5), "Version 1.800")
         self.assertEqual(name.getDebugName(6), self.path.stem)
         for designer in ("Aaron Bell", "Jelle Bosma", "Ek Type"):
             self.assertIn(designer, name.getDebugName(9))
-        self.assertAlmostEqual(self.font["head"].fontRevision, 1.7, places=4)
+        self.assertAlmostEqual(self.font["head"].fontRevision, 1.8, places=4)
         self.assertEqual(
             name.getDebugName(13), (ROOT / "OFL.txt").read_text(encoding="utf-8").strip()
         )
@@ -235,6 +235,32 @@ class FaceChecks:
                     self.assertEqual(len(outside), 2 if text == "ஔ" else 1)
                     self.assertEqual(sum(c.bounds[3] < 0 for c in counters), int(text == "ஓ"))
 
+    def test_curl_walls(self):
+        # At the upper turn the hole in Bold ஊ used to come within
+        # two units of the outside edge. Require a continuous ink band.
+        for text in "ஆஊ":
+            with self.subTest(text=text):
+                gid = self.shape(text)[0][0]
+                drawing = silhouette(self.font, self.order[gid])
+                outside = pathops.Path()
+                for part in drawing.contours:
+                    if not part.clockwise:
+                        outside.addPath(part)
+                for hole in drawing.contours:
+                    if hole.clockwise:
+                        rim = pathops.Path(hole)
+                        rim.stroke(60, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 1)
+                        rim.convertConicsToQuads(0.2)
+                        self.assertFalse(pathops.op(rim, outside, pathops.PathOp.DIFFERENCE).area)
+
+    def test_small_signs(self):
+        for text, count in zip("ௐ௳௴௵௶௷௸௹௺", (2, 1, 2, 1, 1, 2, 4, 1, 1), strict=True):
+            with self.subTest(text=text):
+                _, _, openings = self.contours(text)
+                self.assertEqual(len(openings), count)
+                for loop in openings:
+                    self.check_counter(loop, 105, 150 if text == "௶" else 240, 26000)
+
     def test_repeated_bowls(self):
         for consonant in "ணன":
             count = 3 if consonant == "ண" else 2
@@ -256,6 +282,38 @@ class FaceChecks:
                     for curve in bowls:
                         self.check_counter(curve, 135, 340, 38000)
 
+    def test_body_under_long_i(self):
+        # Both the hook and the body should reach the edge of the fitted
+        # drawing. The long i must leave all three lower bowls usable.
+        plain, _, _ = self.contours("ண")
+        glyph, _, holes = self.contours("ணீ")
+        self.assertEqual((glyph.xMin, glyph.xMax), (plain.xMin, plain.xMax))
+        base = [x for x, y in glyph.coordinates if y < 1250]
+        self.assertEqual((min(base), max(base)), (plain.xMin, plain.xMax))
+        lower = [c for c in holes if c.bounds[3] < 1100]
+        self.assertEqual(len(lower), 3)
+        for c in lower:
+            self.check_counter(c, 142, 350, 40000)
+        for text in ("கீ", "நீ", "தீ", "ஹீ", "மீ", "வீ", "ழீ", "லீ"):
+            glyph, _, _ = self.contours(text)
+            body_edge = max(x for x, y in glyph.coordinates if y < 1250)
+            self.assertLessEqual(glyph.xMax - body_edge, 36, text)
+
+    def test_u_loops(self):
+        for base, sign in product("ஞணதநனறலஜஶஷஸஹ", "ுூ"):
+            text = base + sign
+            with self.subTest(text=text):
+                glyph, _, counters = self.contours(text)
+                if base in "ஞணதநனறல":
+                    # The descender includes the lower bar of the loop.
+                    (loop,) = (c for c in counters if c.bounds[3] < 0)
+                    self.check_counter(loop, 570, 146, 72000)
+                    self.assertEqual(glyph.yMin, -429)
+                else:
+                    # The separate vowel sign has the rightmost opening.
+                    loop = max(counters, key=lambda c: c.bounds[2])
+                    self.check_counter(loop, 158, 325, 51000)
+
     def test_grantha_openings(self):
         extra = {"ீ": 1, "ு": 1, "ூ": 1, "ெ": 1, "ே": 2, "ை": 2, "ொ": 1, "ோ": 2, "ௌ": 2}
         for base, count in (("ஜ", 2), ("ஷ", 3), ("ஸ", 1), ("ஹ", 1), ("க்ஷ", 5)):
@@ -269,6 +327,10 @@ class FaceChecks:
                     self.assertEqual(len(counters), expected)
                     for curve in counters:
                         self.assertGreaterEqual(curve.bounds[2] - curve.bounds[0], 100)
+        for text in ("ஶீ", "ஶொ", "ஶோ", "ஶௌ"):
+            _, _, counters = self.contours(text)
+            (post,) = (c for c in counters if c.bounds[3] - c.bounds[1] > 700)
+            self.check_counter(post, 145, 720, 90000)
 
     def test_shared_bowls(self):
         # Inspect the base alone, between the surrounding vowel signs. For
@@ -491,6 +553,36 @@ class FaceChecks:
             glyph, _, _ = self.contours(text)
             self.assertGreaterEqual(glyph.yMax, 1236, text)
 
+    def test_split_vowel_clearance(self):
+        for text, minimum in (
+            ("ரௌ", 670),
+            ("ளௌ", 780),
+            ("ணௌ", 930),
+            ("னௌ", 825),
+            ("மௌ", 700),
+            ("ழௌ", 700),
+            ("ஷொ", 980),
+            ("க்ஷௌ", 1780),
+            ("க்ஷொ", 1850),
+            ("க்ஷோ", 1960),
+        ):
+            with self.subTest(text=text):
+                _, (left, body, right), counters = self.contours(text)
+                self.assertGreaterEqual(body[2] - body[0], minimum)
+                self.assertGreaterEqual(body[0] - left[2], 60)
+                self.assertGreaterEqual(right[0] - body[2], 60 if text == "ணௌ" else 72)
+                inner = [c for c in counters if body[0] < c.bounds[0] < body[2]]
+                if text.startswith("க்ஷ"):
+                    self.assertEqual(len(inner), 5)
+                    for loop in inner:
+                        self.check_counter(loop, 183, 270, 45000)
+                if text == "ஷொ":
+                    (top,) = (c for c in inner if c.bounds[1] > 600)
+                    self.check_counter(top, 170, 300, 43000)
+                if text in ("மௌ", "ழௌ"):
+                    (arch,) = inner
+                    self.check_counter(arch, 158, 770, 110000)
+
     def test_compact_outlines(self):
         # Only these two-cell forms should change. Check the topology of
         # the interpolated curves, including counters and separate pieces.
@@ -526,7 +618,7 @@ class FaceChecks:
                     signature = (topology, e.y_bearing, e.height)
                     self.assertEqual(signature, original.setdefault(text, signature))
                     if text == "பு":
-                        widths = {0: 2088, 25: 1800, 50: 1512, 75: 1320, 100: 1128}
+                        widths = {0: 2088, 25: 1848, 50: 1608, 75: 1368, 100: 1128}
                         self.assertAlmostEqual(e.width, widths[value], delta=1)
             self.assertEqual(
                 self.shape("code.py 123 ௧௨௩ 𑿐"),
@@ -536,11 +628,12 @@ class FaceChecks:
     def test_compact_spacing(self):
         samples = (ROOT / "examples/compact.txt").read_text(encoding="utf-8").split()
         samples += (ROOT / "examples/proportions.txt").read_text(encoding="utf-8").split()
+        samples += (ROOT / "examples/clarity.txt").read_text(encoding="utf-8").split()
         expected = {
             0: (42, 30, -18, 0),
-            25: (156, 60, -96, 0),
-            50: (270, 90, -174, 0),
-            75: (282, 84, -198, 0),
+            25: (156, 66, -72, 0),
+            50: (270, 102, -126, 0),
+            75: (282, 90, -174, 0),
             100: (294, 78, -222, 0),
         }
         for value, offsets in expected.items():
@@ -635,14 +728,14 @@ class FaceChecks:
         self.assertEqual(len(repeated), 80)
         # The last form now uses the space inside its own cells. Check both
         # boundaries, including the maximum shift at the start of the word.
-        self.assertEqual((repeated[0][2], repeated[-1][2]), (594, 336))
+        self.assertEqual((repeated[0][2], repeated[-1][2]), (594, 288))
         self.assertEqual(len(set(repeated[3:-3])), 1)
         self.set_compactness(0)
         wide = self.shape("பு" * 80)
         self.assertEqual((wide[0][2], wide[-1][2]), (114, 48))
 
     def test_sample_letter_spacing(self):
-        for value, maximum, mean, small in ((0, 0.23, 0.16, 0.125), (50, 0.48, 0.23, 0.39)):
+        for value, maximum, mean, small in ((0, 0.23, 0.16, 0.125), (50, 0.40, 0.212, 0.34)):
             with self.subTest(compactness=value):
                 self.set_compactness(value)
                 self.check_letter_spacing(maximum, mean, small)
@@ -799,7 +892,7 @@ class RegularTests(FaceChecks, unittest.TestCase):
     full_name = "Tamil Terminal Mono"
     weight = 400
     offsets = (63, 33, 45, 60, 42, 48)
-    balanced_offsets = (304, -8, 94, 243, 310, 336)
+    balanced_offsets = (308, 47, 134, 253, 306, 288)
 
 
 class BoldTests(FaceChecks, unittest.TestCase):
@@ -807,7 +900,7 @@ class BoldTests(FaceChecks, unittest.TestCase):
     full_name = "Tamil Terminal Mono Bold"
     weight = 700
     offsets = (49, 18, 51, 60, 42, 48)
-    balanced_offsets = (290, -23, 100, 243, 310, 336)
+    balanced_offsets = (294, 32, 140, 253, 306, 288)
 
 
 class SupplementTests(unittest.TestCase):
