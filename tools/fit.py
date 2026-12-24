@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 
 import uharfbuzz as hb
+from compact import UNIT
 from fontTools import subset
 from fontTools.otlLib import builder as otl
 from fontTools.pens.boundsPen import BoundsPen
@@ -20,11 +21,13 @@ from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.instancer import instantiateVariableFont
 from marks import fit_anusvara, fit_pulli, position_anusvara
 from spacing import EDGE, MAX_SPARE
+from vowels import fit_long_i
 
 SRC, CASCADIA, OUT, SPACING = (Path(a) for a in sys.argv[1:5])
 WEIGHT = int(sys.argv[5])
 WIDTH = 62.5
 NORMAL_WIDTH = 100
+COMPACT_WIDTH = 82
 DANDAS = (0x0964, 0x0965)
 # Keep U+200D with the system shaper. DirectWrite can add an unwanted
 # dotted circle when a Tamil run ends with an explicit zero-width joiner.
@@ -192,6 +195,34 @@ def balance_strokes(rec, name, text, width, bounds, sx):
     return result
 
 
+def compact_drawing(text, glyph):
+    """Restore more natural proportions to the most stretched two-cell forms."""
+    if len(text) != 2 or text[-1] not in "ிுூ" or text == "ஞு":
+        # In Bold the two parts of ஞு would touch during interpolation.
+        return None
+    # Use the same classes for both weights. Measure the source before
+    # extending bars. Each 60-unit shortfall below 1,120 source units
+    # removes 96 output units, capped at 672 so the grid is still legible.
+    face, _ = design(400, COMPACT_WIDTH)
+    natural = sum(p.x_advance for _, p in shape(face, text))
+    level = min(7, round((1120 - natural) / 60))
+    if level <= 0:
+        return None
+    rec, _, bounds, _, _ = outline(None, text, WEIGHT, COMPACT_WIDTH)
+    shrink = level * UNIT
+    scale = (glyph.xMax - glyph.xMin - shrink) / (bounds[2] - bounds[0])
+    rec = balance_strokes(rec, None, text, COMPACT_WIDTH, bounds, scale)
+    offset = glyph.xMin + shrink / 2 - bounds[0] * scale
+    pen = TTGlyphPen(None)
+    rec.replay(TransformPen(pen, (scale, 0, 0, SCALE, offset, LIFT)))
+    alternate = pen.glyph()
+    if alternate.flags != glyph.flags or alternate.endPtsOfContours != glyph.endPtsOfContours:
+        raise ValueError(f"Incompatible compact contours for {text}")
+    # Keep the original y coordinates, including fitted descenders.
+    pairs = zip(glyph.coordinates, alternate.coordinates, strict=True)
+    return level, [x1 - x0 for (x0, _), (x1, _) in pairs]
+
+
 def widen_stems(glyph, text):
     """Lengthen the straight bar, keeping stem thickness and pulli size."""
     left = EDGE - glyph.xMin
@@ -297,6 +328,7 @@ for text in clusters:
 glyf, hmtx = font["glyf"], font["hmtx"]
 xform = {}
 spacing = []
+compact = {}
 new_names = list(ligatures.values())
 for name in order + new_names:
     text = texts.get(name)
@@ -308,6 +340,8 @@ for name in order + new_names:
         continue
     cells = cell_count(text) if text else int(hmtx[name][0] != 0)
     glyph, xform[name] = fit(name, text, cells)
+    if text and text.endswith("ீ"):
+        fit_long_i(glyph, text, WEIGHT == 700)
     glyf[name] = glyph
     glyph.recalcBounds(glyf)
     if text in ("ட", "ட்", "ப", "ப்", "ர", "ர்"):
@@ -317,6 +351,8 @@ for name in order + new_names:
     hmtx[name] = (advance, getattr(glyph, "xMin", 0))
     if text and not text.isdecimal():
         spacing.append(name)
+        if cells == 2 and (drawing := compact_drawing(text, glyph)):
+            compact[name] = drawing
 
 mark = glyf[cmap[0x0BCD]]
 for name, text in texts.items():
@@ -421,5 +457,5 @@ if "STAT" in font:
     del font["STAT"]
 # Keep glyph names until the Tamil and Cascadia punctuation glyphs share a font.
 font.save(OUT)
-SPACING.write_text(json.dumps(spacing), encoding="utf-8")
+SPACING.write_text(json.dumps({"forms": spacing, "compact": compact}), encoding="utf-8")
 print(f"Fitted {len(clusters)} Tamil forms and built {len(ligatures)} cluster ligatures.")

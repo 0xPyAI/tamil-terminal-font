@@ -1,4 +1,4 @@
-Tamil Terminal Mono 1.4.0
+Tamil Terminal Mono 1.5.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Windows installation
@@ -37,15 +37,38 @@ Terminal Mono எழுத்துருவை நீக்கிவிட்�
 Try this in PowerShell / PowerShell-இல் இதை முயற்சி செய்யவும்
 
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "கி கீ க்  |  நீர், மீன், வீடு  |  கிண்டி. புதுப்பிப்பு.  |  code.py"
 Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 
-For the 51 new Tamil fractions and other symbols, try 16 pt or larger.
-தமிழ் பின்னங்கள் உள்ளிட்ட 51 புதிய குறியீடுகள் தெளிவாகத் தெரிய,
+For the 51 Tamil fractions and other symbols, try 16 pt or larger.
+தமிழ் பின்னங்கள் உள்ளிட்ட 51 குறியீடுகள் தெளிவாகத் தெரிய,
 எழுத்துரு அளவை 16 pt அல்லது அதற்கு மேல் அமைத்துப் பார்க்கவும்.
 
 The font changes the display of text. To type Tamil, add a Tamil input method.
 The terminal grid can leave extra space at word endings or before punctuation.
 தமிழில் தட்டச்சு செய்யத் தமிழ் விசைப்பலகையைத் தனியாகச் சேர்க்க வேண்டும்.
+
+Optional Tamil width / தமிழ் எழுத்துகளின் அகலம்
+
+To make forms such as பு and டி narrower, try adding "TAML": 50 to font.axes
+in your Windows Terminal profile in settings.json. Merge the setting into
+the existing font object. Keep your other settings.
+
+{
+  "font": {
+    "face": "Tamil Terminal Mono",
+    "axes": { "TAML": 50 }
+  }
+}
+
+Both weights accept 0 to 100. English stays unchanged. Narrower letters
+use the same columns and can leave more space between them. Remove TAML or
+set it to 0 to restore the default.
+
+பு, டி போன்ற எழுத்துகளின் அகலத்தைக் குறைக்க settings.json கோப்பில்
+font.axes பகுதியில் "TAML": 50 எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல்
+100 வரை அமைக்கலாம். எழுத்துகளுக்கு இடையே கூடுதல் இடைவெளி தெரியலாம்.
+பழைய அகலத்துக்குத் திரும்ப TAML மதிப்பை 0 என அமைக்கவும்.
 
 Optional punctuation setting / நிறுத்தக்குறிகளுக்கான விருப்ப அமைப்பு
 

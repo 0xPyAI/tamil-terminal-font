@@ -9,6 +9,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from compact import add_axis
 from fontTools.merge import Merger
 from fontTools.otlLib.maxContextCalc import maxCtxFont
 from fontTools.ttLib import TTFont
@@ -19,8 +20,8 @@ from supplement import add_supplement
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.4.0"
-VERSION = "1.400"  # TrueType version, shared by both styles.
+RELEASE = "1.5.0"
+VERSION = "1.500"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"
@@ -151,12 +152,14 @@ def build_style(mono, tamil, supplement, tmp, style, output):
         check=True,
     )
     with TTFont(latin) as primary, Merger().merge([str(latin), str(fitted)]) as result:
-        names = json.loads(spacing.read_text(encoding="utf-8"))
+        layout = json.loads(spacing.read_text(encoding="utf-8"))
+        names, drawings = layout["forms"], layout["compact"]
         if set(names) & set(primary.getGlyphOrder()):
             raise ValueError("Tamil spacing glyph names overlap the primary font")
-        add_spacing(result, names)
+        add_spacing(result, names, {name: level for name, (level, _) in drawings.items()})
         add_supplement(result, supplement, bold=style == "Bold")
         finish(result, primary, style)
+        add_axis(result, style, drawings)
         output.parent.mkdir(parents=True, exist_ok=True)
         result.save(output)
     print(f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}")

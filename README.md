@@ -4,16 +4,16 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.4.0/TamilTerminalMono-1.4.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.5.0/TamilTerminalMono-1.5.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-Version 1.4.0 opens up the small spaces inside **ண** and **ண்** and evens out the spacing in words such as **கண்ணன்** and **அரிசி**. Both weights now include 51 Tamil fractions and other historical symbols. Each symbol fits in one column. [Compare 1.3 and 1.4 in Windows Terminal](docs/build.md#spacing-comparison).
+**Version 1.5.0** makes the loop in **கீ**, **நீ** and **மீ** easier to distinguish from a pulli at small sizes. It also refines punctuation spacing. If **பு** or **டி** looks too wide, you can now [adjust 31 Tamil forms](#tamil-width) without changing your code font or the number of columns. [Compare 1.4 and 1.5 in Windows Terminal](docs/build.md#spacing-comparison).
 
-பதிப்பு 1.4.0-இல் **ண**, **ண்** போன்ற எழுத்துகளின் உட்பகுதிகள் தெளிவாகத் தெரியும். **கண்ணன்**, **அரிசி** போன்ற சொற்களில் எழுத்துகளுக்கு இடையிலான இடைவெளியும் சீராகியுள்ளது. தமிழ் பின்னங்கள், அளவைக் குறிகள் உள்ளிட்ட 51 கூடுதல் குறியீடுகள் இப்போது தனித்தனி கட்டங்களில் தெரியும்.
+**பதிப்பு 1.5.0** சிறிய எழுத்தளவிலும் **கீ**, **நீ**, **மீ** போன்ற எழுத்துகளில் உள்ள சுழியைப் புள்ளியிலிருந்து தெளிவாக வேறுபடுத்திக் காட்டுகிறது. நிறுத்தக்குறிகளின் இடைவெளியும் சீராகியுள்ளது. **பு**, **டி** போன்ற 31 எழுத்து வடிவங்களின் அகலத்தை இப்போது குறைக்கலாம். ஆங்கில எழுத்துகளின் அகலமும் திரையில் ஒவ்வொரு எழுத்துக்கும் ஒதுக்கப்படும் இடமும் மாறாது.
 
 ### Regular
 
@@ -57,8 +57,26 @@ Paste these lines into PowerShell to check the result.
 
 ```powershell
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
+Write-Output "கி கீ க்  |  நீர், மீன், வீடு  |  கிண்டி. புதுப்பிப்பு.  |  code.py"
 Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 ```
+
+## Tamil width
+
+The default fits letters closely to the grid. For narrower shapes, try **50** on the optional `TAML` axis. In Windows Terminal's `settings.json`, merge the `axes` entry into the existing `font` object for one profile or for `profiles.defaults`. Keep your other settings.
+
+```json
+{
+  "font": {
+    "face": "Tamil Terminal Mono",
+    "axes": { "TAML": 50 }
+  }
+}
+```
+
+The range is **0–100** in both weights. At 100 the ink in **பு** is about a third narrower. It still occupies two columns, so a higher value can leave more space between letters. Remove `TAML` or set it to `0` to restore the default. [See the three settings side by side](docs/build.md#tamil-width).
+
+**தமிழ் எழுத்துகளின் அகலம்** · **பு**, **டி** போன்ற எழுத்துகள் அகலமாகத் தெரிந்தால், `settings.json` கோப்பில் `font.axes` பகுதியில் `"TAML": 50` எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல் 100 வரை அமைக்கலாம். எழுத்து குறுகினாலும் அதற்கு ஒதுக்கப்பட்ட இடம் மாறாது. அதனால் எழுத்துகளுக்கு இடையே கூடுதல் இடைவெளி தெரியலாம். பழைய அகலத்துக்குத் திரும்ப `TAML` மதிப்பை `0` என அமைக்கவும்.
 
 <details>
 <summary>Optional punctuation setting in settings.json · நிறுத்தக்குறிகளுக்கான விருப்ப அமைப்பு</summary>

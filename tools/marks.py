@@ -116,3 +116,22 @@ def position_anusvara(font, texts, cell):
             updated = True
     if not updated:
         raise ValueError("Missing Tamil above-base mark lookup")
+
+
+def vary_anusvara(font, approach, device):
+    """Keep the ring over டு and டூ clear of the preceding letter as it moves in."""
+    ring = font.getBestCmap()[0x0B82]
+    for lookup in font["GPOS"].table.LookupList.Lookup:
+        if lookup.LookupType != 4:
+            continue
+        for sub in lookup.SubTable:
+            if sub.MarkCoverage.glyphs != [ring]:
+                continue
+            bases = zip(sub.BaseCoverage.glyphs, sub.BaseArray.BaseRecord, strict=True)
+            for name, record in bases:
+                shift = approach.get(name, 0)
+                anchor = record.BaseAnchor[0]
+                if shift and anchor.XCoordinate - RING_WIDTH // 2 < shift + RING_WIDTH // 4:
+                    record.BaseAnchor[0] = otl.buildAnchor(
+                        anchor.XCoordinate, anchor.YCoordinate, deviceX=device(shift)
+                    )
