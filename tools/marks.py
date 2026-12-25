@@ -1,5 +1,6 @@
 """Fit the Tamil pulli and anusvara without widening a terminal cluster."""
 
+from compact import ORIGIN
 from fontTools.otlLib import builder as otl
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -64,7 +65,7 @@ def fit_anusvara(font, ligatures, cell):
     return name
 
 
-def ring_position(glyph, width, preferred, shifts=None):
+def ring_position(glyph, width, preferred, shifts=None, origin=0):
     """Select the open side of a vowel loop, or use the original anchor."""
     upper = [
         x + (shifts[i] if shifts else 0)
@@ -73,12 +74,12 @@ def ring_position(glyph, width, preferred, shifts=None):
     ]
     if not upper:
         return preferred
-    left, right = min(upper), width - max(upper)
+    left, right = min(upper) - origin, width - max(upper)
     # Require a little space on both sides even at the narrow loop in ரீ.
     if max(left, right) < RING_WIDTH + 16:
         raise ValueError("No room for the Tamil anusvara")
     if left > right:
-        return min(preferred, round(left / 2))
+        return min(preferred, origin + round(left / 2))
     return max(preferred, width - round(right / 2))
 
 
@@ -122,12 +123,16 @@ def position_anusvara(font, texts, cell):
         raise ValueError("Missing Tamil above-base mark lookup")
 
 
-def ring_masters(glyph, width, preferred, wide, narrow):
+def ring_masters(glyph, width, preferred, level, wide, narrow):
     # Where the sign has an arch, centre the ring in the available space
     # in each drawing. The smallest space occurs in the wide டு and டூ.
-    masters = (None, wide, narrow)
     if any(y > RING_BOTTOM - 90 for _, y in glyph.coordinates):
-        return [ring_position(glyph, width, width // 2, shifts) for shifts in masters]
+        # A preceding letter may move into the leading inset. Centre the
+        # ring from the drawing's origin, particularly on டு and டூ.
+        return [
+            ring_position(glyph, width, width // 2, shifts, origin)
+            for shifts, origin in ((None, level * ORIGIN), (wide, 0), (narrow, 0))
+        ]
 
     # With no arch, the source anchor refers to the original wide ink.
     # Preserve its relative position on the consonant as that ink narrows.
@@ -155,10 +160,9 @@ def vary_anusvara(font, compact, device):
             for name, record in bases:
                 if name not in compact:
                     continue
-                _, wide, narrow = compact[name]
                 glyph = font["glyf"][name]
                 width = font["hmtx"][name][0]
                 anchor = record.BaseAnchor[0]
-                x, x0, x100 = ring_masters(glyph, width, anchor.XCoordinate, wide, narrow)
+                x, x0, x100 = ring_masters(glyph, width, anchor.XCoordinate, *compact[name])
                 adjustment = device(x0 - x, x100 - x) if x0 != x or x100 != x else None
                 record.BaseAnchor[0] = otl.buildAnchor(x, anchor.YCoordinate, deviceX=adjustment)

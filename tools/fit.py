@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uharfbuzz as hb
 from bowls import fit_bowls
-from compact import BALANCED, COMPACT, LEVELS
+from compact import COMPACT, LEVELS, ORIGIN, reduction
 from details import fit_sign
 from fontTools import subset
 from fontTools.otlLib import builder as otl
@@ -24,6 +24,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from grantha import fit_grantha
 from marks import fit_anusvara, fit_pulli, position_anusvara
 from nasals import fit_nasal
+from proportions import fit_proportions, fit_short_i
 from signs import fit_signs, fit_split_vowel, widen_base
 from spacing import EDGE, MAX_SPARE
 from vowels import fit_independent_vowel, fit_long_i, widen_under_hook
@@ -234,7 +235,7 @@ def compact_drawing(text, glyph):
     """Install the middle drawing and return horizontal deltas to both ends."""
     level = LEVELS[text]
     wide = [x for x, _ in glyph.coordinates]
-    balanced = narrow_drawing(text, glyph, level * BALANCED)
+    balanced = narrow_drawing(text, glyph, reduction(level))
     compact = narrow_drawing(text, glyph, level * COMPACT)
     if text == "கூ" and WEIGHT == 700:
         # Refit the turn of the right-hand loop at all three widths.
@@ -246,8 +247,12 @@ def compact_drawing(text, glyph):
             for i in range(32, 45):
                 t = max(0, min(1, (drawing[i] - left) / (right - left)))
                 drawing[i] += round(48 * t) - 32
+    # Bake the usual in-word position into the default drawing. Only
+    # the difference at a word boundary is needed in the GPOS table.
     for i, x in enumerate(balanced):
-        glyph.coordinates[i] = x, glyph.coordinates[i][1]
+        glyph.coordinates[i] = x + level * ORIGIN, glyph.coordinates[i][1]
+    fit_short_i(glyph, text)
+    balanced = [x for x, _ in glyph.coordinates]
 
     def shifts(master):
         return [x - default for x, default in zip(master, balanced, strict=True)]
@@ -272,14 +277,18 @@ def raise_body(glyph, text, widened):
 
 
 def widen_stems(glyph, text):
-    """Lengthen the straight bar, keeping stem thickness and pulli size."""
-    left = EDGE - glyph.xMin
+    """Set bar length without scaling the stems, diagonal tail or pulli."""
+    # The unbroken bars in ட and ர look longer than the enclosed one in ப.
+    trim = {"ட": (27, 10), "ர": (70, 40), "ப": (0, 0)}[text[0]][WEIGHT == 700]
+    left = EDGE + trim - glyph.xMin
     right = CELL - EDGE - glyph.xMax
     for i, (x, y) in enumerate(glyph.coordinates):
         if y > 1300:  # Pulli above the bar.
             dx = round((left + right) / 2)
-        elif x > CELL // 2 or (text.startswith("ர") and y < LIFT):
-            dx = right  # The diagonal tail of ர belongs to the right stem.
+        elif text.startswith("ர") and i in (0, 1, 2, 3, 10, 11):
+            dx = right + round(trim * (0.70 if i < 2 else 0.35))
+        elif x > CELL // 2:
+            dx = right
         else:
             dx = left
         glyph.coordinates[i] = x + dx, y
@@ -410,6 +419,9 @@ for name in order + new_names:
     if text in LEVELS:
         compact[name] = compact_drawing(text, glyph)
         glyph.recalcBounds(glyf)
+    elif text and "ஃ" <= text[0] <= "ஹ":
+        fit_proportions(glyph, text, cells, WEIGHT == 700)
+        glyph.recalcBounds(glyf)
     advance = cells * CELL
     hmtx[name] = (advance, getattr(glyph, "xMin", 0))
     if text and not text.isdecimal():
@@ -518,5 +530,8 @@ if "STAT" in font:
     del font["STAT"]
 # Keep glyph names until the Tamil and Cascadia punctuation glyphs share a font.
 font.save(OUT)
-SPACING.write_text(json.dumps({"forms": spacing, "compact": compact}), encoding="utf-8")
+letters = {text: name for name, text in texts.items() if "ஃ" <= text[0] <= "ஹ"}
+SPACING.write_text(
+    json.dumps({"forms": spacing, "compact": compact, "letters": letters}), encoding="utf-8"
+)
 print(f"Fitted {len(clusters)} Tamil forms and built {len(ligatures)} cluster ligatures.")

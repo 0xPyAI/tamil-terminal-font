@@ -14,14 +14,15 @@ from fontTools.merge import Merger
 from fontTools.otlLib.maxContextCalc import maxCtxFont
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
+from gridfit import add_hints
 from spacing import add_spacing
 from supplement import add_supplement
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 FAMILY = "Tamil Terminal Mono"
-RELEASE = "1.8.0"
-VERSION = "1.800"  # TrueType version, shared by both styles.
+RELEASE = "1.9.0"
+VERSION = "1.900"  # TrueType version, shared by both styles.
 STYLES = {"Regular": 400, "Bold": 700}
 PROJECT = "https://github.com/0xPyAI/tamil-terminal-font"
 DEFAULT_DIR = ROOT / "fonts"
@@ -160,6 +161,7 @@ def build_style(mono, tamil, supplement, tmp, style, output):
         add_supplement(result, supplement, bold=style == "Bold")
         finish(result, primary, style)
         add_axis(result, style, drawings)
+        add_hints(result, style, layout["letters"])
         output.parent.mkdir(parents=True, exist_ok=True)
         result.save(output)
     print(f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}")

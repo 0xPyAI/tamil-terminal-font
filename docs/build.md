@@ -36,13 +36,14 @@ All three inputs are distributed under the [SIL Open Font License 1.1](../OFL.tx
 
 1. Cascadia Mono sets a 1,200-unit cell on a 2,048-unit em. Each weight retains the corresponding Latin outlines, hints and line metrics.
 2. [fit.py](../tools/fit.py) shapes 348 Tamil forms starting at weight 400 for Regular or 700 for Bold. It selects a width on Noto Sans Tamil's `wdth` axis and combines horizontal and vertical coordinates from compatible weights. This keeps the vertical strokes of compressed letters visible without filling in small loops. **ஸீ** and Bold **ஞு** keep their original joins. The straight bars in **ட**, **ப**, **ர** and their pulli forms extend without changing the stem or dot thickness.
-3. Windows Terminal rounds cell widths to whole pixels. At 12 pt and 96 dpi the ideal 9.375 pixels become 9, costing 48 design units per cell. At 9.5 pt the loss exceeds 68 units. The fitter reserves 72 units on the left and 72 per cell on the right so wide forms such as those in **இப்போது** have enough room.
+3. Windows Terminal rounds cell widths to whole pixels. At 12 pt and 96 dpi the ideal 9.375 pixels become 9, costing 48 design units per cell. At 9.5 pt the loss exceeds 68 units. The fitter starts with a 72-unit left margin and reserves 72 units per cell on the right. [proportions.py](../tools/proportions.py) uses up to 52 units of the left margin for wider bowls and balances the base with its signs. It preserves the trailing margin for rounding.
 4. The OpenType `psts` feature combines multi-glyph forms after vowel reordering. [vowels.py](../tools/vowels.py) redraws the loop of **ீ** independently of the compressed body. It keeps the original joins and places the loop of **டீ** inside the base. [marks.py](../tools/marks.py) restores the pulli width and attaches the zero-advance anusvara (U+0B82). **இஂ** has a dedicated lower arch. In DirectWrite the `abvm` lookup must run after spacing so a ring follows the final position of its base.
 5. [spacing.py](../tools/spacing.py) starts with the wide drawings, which leave at most 96 spare units beyond the rounding allowance. At narrower widths the Indic `dist` feature shares the extra space with up to three preceding letters and two following letters. The last letter keeps its right edge in the same place. Spaces, digits and symbols stop the adjustment.
 6. When the renderer shapes Tamil together with punctuation, up to four opening or closing marks move together. The nearest mark sets the initial inset, up to a quarter of a cell. Opening punctuation can also move towards a narrower first or second letter. A separately shaped period stays in its own cell. Colour and style changes can split a run.
 7. [supplement.py](../tools/supplement.py) fits each of the 51 [Tamil Supplement symbols](https://www.unicode.org/Public/UCD/latest/charts/nameslist/11fc0/) to one cell. The source supplies only Regular. The build uses Skia PathOps to expand strokes for Bold and compensate for compression in dense symbols. It reduces the expansion if rounding would merge separate parts, close a loop or shrink an opening too far.
-8. [compact.py](../tools/compact.py) adds a `TAML` axis to each weight. The default and compact drawings refit 43 two-cell forms using Noto's `wdth` at 74. They remove 40 and 80 design units per level respectively. Both weights use the same levels. Bold **ஜி** keeps its custom bowls. Only horizontal coordinates vary, including the **ஂ** anchors over **டு** and **டூ**. All advances stay fixed.
-9. The build sets the weight and style flags for one family, sorts layout features, embeds the license and fixes the file timestamps for reproducible output.
+8. [compact.py](../tools/compact.py) adds a `TAML` axis to each weight. The default and compact drawings refit 43 two-cell forms using Noto's `wdth` at 74. At the default, the first eight levels each remove 44 units of width. Each further level removes 68 units, shortening the longest bars. The compact endpoint removes 80 units per level throughout. Both weights share the levels. The default drawing moves 14 units to the right per level so it needs less adjustment inside a word. The **ஂ** anchors over **டு** and **டூ** move with the arch. All advances stay fixed.
+9. [gridfit.py](../tools/gridfit.py) compiles [small-size adjustments](../tools/gridfit.txt) for 326 Tamil forms into TrueType instructions. Each row lists horizontal insets in 1/64 pixel for each weight. At the specified pixels per em, the rasterizer moves the left and right extremes of each contour and interpolates the points between them. A few counters need an additional shift. The programs leave the metric points alone. At 12 pt and 125% scaling (20 pixels per em) the original curves already have room and no adjustment runs. Software that ignores horizontal hints uses those curves at every size.
+10. The build sets the weight and style flags for one family, sorts layout features, embeds the license and fixes the file timestamps for reproducible output.
 
 Tamil Cells Regular and Bold were visual references. The build requires only the three pinned sources above.
 
@@ -60,11 +61,58 @@ The contour order and landmarks in these routines refer to the pinned Noto Sans 
 
 ## Verification
 
-[The 83 tests](../tools/test_font.py) cover style linking, Unicode coverage, stroke widths, openings, decomposed vowels, long runs, punctuation, Tamil digits, ASCII spacing and feature order. Each weight is checked for all 159,201 ordered pairs of the 348 forms and 51 symbols at `TAML` 0, 25, 50, 75 and 100, using both nominal and rounded cells. The suite also checks 101 adjacent pairs in [Tamil words](../examples/strokes.txt), 24 pulli outlines, 25 long i loops, 241 counters in side vowel signs, 325 forms with an added anusvara and the period gaps in 46 [word endings](../examples/word-endings.txt).
+[The 91 tests](../tools/test_font.py) cover style linking, Unicode coverage, stroke widths, openings, decomposed vowels, long runs, punctuation, Tamil digits, ASCII spacing and feature order. Each weight is checked for all 159,201 ordered pairs of the 348 forms and 51 symbols at `TAML` 0, 25, 50, 75 and 100, using both nominal and rounded cells. The suite also checks 101 adjacent pairs in [Tamil words](../examples/strokes.txt), 24 pulli outlines, 25 long i loops, 241 counters in side vowel signs, 325 forms with an added anusvara and the period gaps in 46 [word endings](../examples/word-endings.txt). It measures the consonant and its signs separately and checks that the compiled hints keep openings intact.
 
-For 1.8.0, DirectWrite selected both installed weights without fallback or simulation across all 399 entries. Separate Windows Terminal renderer tests covered Direct2D and Direct3D 11 at 13 size and scaling combinations from 9.5 pt at 96 dpi to 20 pt at 192 dpi. The ASCII sample matched the corresponding Cascadia Mono weight pixel for pixel. These native checks run separately from the Python test suite.
+For 1.9.0, DirectWrite selected both installed weights without fallback or simulation across all 399 entries. Separate Windows Terminal renderer tests covered Direct2D and Direct3D 11 at 13 size and scaling combinations from 9.5 pt at 96 dpi to 20 pt at 192 dpi. The ASCII sample matched the corresponding Cascadia Mono weight pixel for pixel. These native checks run separately from the Python test suite.
 
 All 72 tested consonant and split-vowel combinations gave the same glyphs and positions in composed and decomposed text. The independent vowel **ஔ** and its decomposition **ஔ** shape alike in HarfBuzz, but Windows Terminal allocated one cell to the former and two to the latter. The font supplies blank, zero-advance glyphs for U+200B and U+200C. It leaves U+200D to the system shaper to avoid extra dotted circles at Tamil word endings. Windows may still show a dotted circle for a mark directly after a pulli.
+
+## Letter widths
+
+The [same eight lines](../examples/widths.txt) below use 12 pt and the default `TAML` setting in Windows Terminal's renderer. Look at **கை** and **மொ** on the first and third lines, **புதுப்பிப்பு** on the fifth and **ணீ** on the seventh.
+
+| 125% scaling · 12 × 23 px cells | 1.8.0 | 1.9.0 |
+| --- | --- | --- |
+| Regular | ![Regular before at 125%](widths-1.8.png) | ![Regular with wider consonants and shorter bars](widths-1.9.png) |
+| Bold | ![Bold before at 125%](widths-1.8-bold.png) | ![Bold with rebalanced signs](widths-1.9-bold.png) |
+
+| 100% scaling · 9 × 19 px cells | 1.8.0 | 1.9.0 |
+| --- | --- | --- |
+| Regular | ![Regular before at 100%](widths-1.8-100.png) | ![Regular with separated strokes](widths-1.9-100.png) |
+| Bold | ![Bold before at 100%](widths-1.8-bold-100.png) | ![Bold with separated strokes](widths-1.9-bold-100.png) |
+
+Each cell is 1,200 design units. These widths measure the ink before grid fitting. Where a vowel sign takes a separate part of the drawing, the first five rows measure just the consonant.
+
+| Measured part | Regular 1.8 → 1.9 | Bold 1.8 → 1.9 |
+| --- | ---: | ---: |
+| க in **கை** | 840 → 1,150 | 863 → 1,150 |
+| ம in **மொ** | 826 → 1,027 | 774 → 1,013 |
+| ள in **ளௌ** | 795 → 883 | 799 → 883 |
+| ஷ in **ஷொ** | 983 → 1,065 | 1,007 → 1,087 |
+| ண in **ணி** | 1,919 → 1,673 | 1,892 → 1,654 |
+| **ணீ** | 1,056 → 1,092 | 1,056 → 1,108 |
+| **பு** | 1,608 → 1,464 | 1,608 → 1,464 |
+| **டி** | 1,686 → 1,542 | 1,704 → 1,560 |
+| **ரி** | 1,648 → 1,532 | 1,648 → 1,532 |
+
+The shorter base in **ணி** leaves more room for the arch and the right post. Across the 101 pairs in the [word sample](../examples/strokes.txt), the mean gap dropped from 253 to 228 units in Regular and from 246 to 219 in Bold. The largest gap was 476 units in Regular and 474 in Bold. A run of repeated two-cell letters such as **புபுபு** can still show larger gaps because the terminal reserves six columns.
+
+At the default width, both Direct2D and Direct3D 11 preserved every [measured opening](#measuring-visible-openings) in the 326 Tamil letter forms across 33 size and scaling combinations. Each renderer passed 46,926 checks across the two weights. These include 710 openings in Regular and 712 in Bold at each setting. The test draws each form on its own. In running text, neighbouring strokes can still touch in very small cells.
+
+At 12 pt and 125% scaling, all 399 entries including digits and historical symbols retained their openings in both weights. At 100% scaling, some small signs lost detail. Regular retained 802 of 820 openings and Bold retained 809 of 822.
+
+<details>
+<summary>All 33 settings for the 1.9.0 opening check</summary>
+
+| Display scaling | Point sizes |
+| --- | --- |
+| 100% | 9.25, 9.5, 9.75, 10, 10.25, 10.75, 11, 11.25, 11.75, 12, 12.25, 12.75, 13, 13.25, 13.75, 14, 14.25, 14.75, 15.25, 15.75 |
+| 125% | 11, 12, 13, 14, 16, 18 |
+| 150% | 12, 13, 16 |
+| 175% | 11, 15 |
+| 200% | 13, 20 |
+
+</details>
 
 ## Clarity at 12 pt
 
@@ -75,7 +123,7 @@ Compare the lower bowls of **ணீ**, the space on either side of **ள** in **
 | Regular | ![Regular before](clarity-1.7.png) | ![Regular with more room inside the letters](clarity-1.8.png) |
 | Bold | ![Bold before](clarity-1.7-bold.png) | ![Bold with open vowel loops](clarity-1.8-bold.png) |
 
-Look at **புதுப்பிப்பு** on line five. The ink in **பு** now spans 1,608 design units at the default width, up from 1,512. It still advances by two columns. Across 101 adjacent pairs in the [word sample](../examples/strokes.txt), the mean gap fell from 273 to 253 units in Regular and from 266 to 246 in Bold. The largest gap fell from 571 to 477 in Regular and from 555 to 477 in Bold. A cell is 1,200 units wide. The gaps before periods stayed the same for all 46 word endings in both renderers at all 13 settings.
+Look at **புதுப்பிப்பு** on line five. In 1.8.0 the ink in **பு** spanned 1,608 design units at the default width, up from 1,512 in 1.7.0. It still advanced by two columns. Across 101 adjacent pairs in the [word sample](../examples/strokes.txt), the mean gap fell from 273 to 253 units in Regular and from 266 to 246 in Bold. The largest gap fell from 571 to 477 in Regular and from 555 to 477 in Bold. A cell is 1,200 units wide. The gaps before periods stayed the same for all 46 word endings in both renderers at all 13 settings.
 
 We also drew all 399 forms separately and [checked the openings](#measuring-visible-openings) against each outline. Each dark region could count only once. Both renderers gave the following results at 12 pt.
 
@@ -149,19 +197,19 @@ The check counted an opening when a dark region enclosed by the stroke had a pix
 
 ### Tamil width
 
-Windows Terminal's renderer drew the [width sample](../examples/compact.txt) at 15 pt and 125% scaling. These images use fixed instances of 1.8.0 Regular at each `TAML` setting. The middle image also matches the variable font with its default settings. In every row **பு** occupies two columns. The English filename and the two digit groups line up throughout.
+Windows Terminal's renderer drew the [width sample](../examples/compact.txt) at 15 pt and 125% scaling. These images use fixed instances of 1.9.0 Regular at each `TAML` setting. The middle image also matches the variable font with its default settings. In every row **பு** occupies two columns. The English filename and the two digit groups line up throughout.
 
 **0 · Wide**
 
-![Wide Tamil drawings](width-1.8-0.png)
+![Wide Tamil drawings](width-1.9-0.png)
 
 **50 · Balanced, the default**
 
-![Balanced Tamil drawings](width-1.8-50.png)
+![Balanced Tamil drawings](width-1.9-50.png)
 
 **100 · Compact**
 
-![Compact Tamil drawings](width-1.8-100.png)
+![Compact Tamil drawings](width-1.9-100.png)
 
 The [profile setting](../README.md#tamil-width) applies to either weight. The strongest setting leaves more space around narrow letters. [Earlier width comparison in 1.5](width-1.5.png).
 

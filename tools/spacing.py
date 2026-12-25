@@ -3,7 +3,7 @@
 from functools import cache
 
 import fontTools.subset  # noqa: F401 - registers subset_lookups on OpenType tables
-from compact import BALANCED, COMPACT, REGIONS, TAG
+from compact import BALANCED, COMPACT, EXTRA, ORIGIN, REGIONS, TAG, excess, reduction
 from fontTools.otlLib import builder as otl
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.varLib.builder import buildVarDevTable
@@ -13,6 +13,9 @@ from marks import vary_anusvara
 # Windows Terminal rounds 7.42 px down to 7 at 9.5 pt / 96 dpi. This
 # costs just over 68 design units per cell, even on multi-cell forms.
 EDGE = 72
+# Only the trailing edge has to absorb the loss from rounding each cell.
+# Dense drawings can use up to 52 units of the initial bearing.
+MIN_LEFT = 20
 MAX_SPARE = 96
 STEP = 16
 TRAILING = 3
@@ -43,12 +46,14 @@ def add_spacing(font, names, compact):
         width = font["hmtx"][name][0]
         # The static spacing uses the wide master. Distribute the extra
         # space freed by narrower drawings separately below.
-        inset = compact[name][0] * BALANCED // 2 if name in compact else 0
-        left = glyph.xMin - inset - EDGE
-        right = width - glyph.xMax - inset - (width // cell) * EDGE
-        if min(left, right) < 0 or left + right > MAX_SPARE:
+        level = compact[name][0] if name in compact else 0
+        inset, origin = reduction(level) // 2, level * ORIGIN
+        left = glyph.xMin - inset - origin
+        right = width - glyph.xMax - inset + origin - (width // cell) * EDGE
+        spare = max(0, left - EDGE) + right
+        if left < (EDGE if level else MIN_LEFT) or right < 0 or spare > MAX_SPARE:
             raise ValueError(f"Unexpected side bearings for {name}: {left}, {right}")
-        levels[name] = (left + right) // STEP
+        levels[name] = spare // STEP
         offsets[name] = right
     forms = otl.buildCoverage(list(levels), gmap)
     endings = otl.buildCoverage([cmap[ord(ch)] for ch in CLOSING], gmap)
@@ -145,38 +150,48 @@ def add_spacing(font, names, compact):
     punctuation(endings, True)
     punctuation(openings, False)
 
-    # Each pair below gives the displacement per level in the default and
-    # compact drawings. All displacements vanish at the wide endpoint.
-    for step, source in slices({name: data[0] for name, data in compact.items()}):
+    def previous(step, source, weights):
+        # Let prior letters use more of the spare space at a word ending.
+        # The corrections for an interior source add to the first rule.
+        for distance, (ending, interior) in enumerate(weights):
+            adjacent = [forms] * distance + [source]
+            apply(context([], forms, (step * ending[0], step * ending[1]), adjacent))
+            if interior != ending:
+                correction = (step * (interior[0] - ending[0]), step * (interior[1] - ending[1]))
+                apply(context([], forms, correction, [*adjacent, forms]))
+
+    # Each pair gives the displacement at the default and compact masters.
+    # All variable displacements vanish at the wide endpoint.
+    strengths = {name: data[0] for name, data in compact.items()}
+    for step, source in slices(strengths):
 
         def offset(default, narrow, scale=step):
             return (scale * default, scale * narrow)
 
         # Keep the last letter's right edge fixed even if the terminal
-        # shapes a following period in a separate run. Reduce the shift
-        # when one, then two or more letters follow.
-        apply(context([], source, offset(BALANCED // 2, COMPACT // 2)))
-        apply(context([], source, offset(11 - BALANCED // 2, 6 - COMPACT // 2), [forms]))
-        apply(context([], source, offset(6 - 11, 4 - 6), [forms, forms]))
-
-        # Let prior letters use more of the spare space at a word ending.
-        # The corrections for an interior source add to the first rule.
-        for distance, (ending, interior) in enumerate(
-            (((28, 34), (19, 21)), ((15, 15), (10, 10)), ((5, 5), (5, 5)))
-        ):
-            adjacent = [forms] * distance + [source]
-            apply(context([], forms, offset(*ending), adjacent))
-            if interior != ending:
-                correction = offset(interior[0] - ending[0], interior[1] - ending[1])
-                apply(context([], forms, correction, [*adjacent, forms]))
+        # shapes a following period in a separate run.
+        end = BALANCED // 2 - ORIGIN
+        apply(context([], source, offset(end, COMPACT // 2)))
+        apply(context([], source, offset(-end, 6 - COMPACT // 2), [forms]))
+        apply(context([], source, offset(0, 4 - 6), [forms, forms]))
+        previous(step, source, (((35, 34), (31, 21)), ((24, 15), (19, 10)), ((9, 5), (9, 5))))
 
         # A following letter may only move left if it isn't the last one.
-        apply(context([source], forms, offset(-9, -17), [forms]))
-        apply(context([forms, source], forms, offset(-5, -8), [forms]))
+        apply(context([source], forms, offset(-8, -17), [forms]))
+        apply(context([forms, source], forms, offset(-4, -8), [forms]))
         for distance, weight in enumerate((18, 6)):
             adjacent = [forms] * distance + [source]
             dx = offset(weight, weight)
             apply(*(context([], openings, dx, [openings] * n + adjacent) for n in range(MAX_MARKS)))
+
+    # At the default, taper the neighbours' movement above level eight.
+    # Otherwise several short bars in a row would push an initial letter
+    # too far from its cell. Restore the extra inset only at a word end.
+    for step, source in slices({name: excess(level) for name, level in strengths.items()}):
+        end = step * EXTRA // 2
+        apply(context([], source, (end, 0)))
+        apply(context([], source, (-end, 0), [forms]))
+        previous(step, source, (((-1, 0), (-29, 0)), ((-16, 0), (-19, 0)), ((-9, 0), (-9, 0))))
 
     vary_anusvara(font, compact, device)
     gdef = font["GDEF"].table

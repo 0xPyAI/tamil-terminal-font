@@ -7,8 +7,19 @@ from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
 TAG = "TAML"
 REGIONS = ({TAG: (-1, -1, 0)}, {TAG: (0, 1, 1)})
-# Width removed at the default and compact masters per level, in font units.
-BALANCED, COMPACT = 40, 80
+# Long open bars need more correction than rounded forms. Use two slopes
+# at the default master so the first eight levels change more gradually.
+BALANCED, EXTRA, COMPACT = 44, 24, 80
+ORIGIN = 14
+
+
+def excess(level):
+    return max(0, level - 8)
+
+
+def reduction(level):
+    return BALANCED * level + EXTRA * excess(level)
+
 
 # Compare the wide fit to the original Regular ink at Noto wdth 72. Ignore
 # differences below 120 units and group the remaining excess in steps of 80.

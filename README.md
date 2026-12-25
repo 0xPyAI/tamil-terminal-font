@@ -4,20 +4,20 @@ Read Tamil and English together in Windows Terminal. Tamil Terminal Mono pairs T
 
 **Download both weights · இரண்டு எழுத்துருக்களையும் பதிவிறக்கவும்**
 
-<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.8.0/TamilTerminalMono-1.8.0.zip>
+<https://github.com/0xPyAI/tamil-terminal-font/releases/download/v1.9.0/TamilTerminalMono-1.9.0.zip>
 
 Individual TrueType files are also available.
 
 - **Regular** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Regular.ttf>
 - **Bold** · <https://github.com/0xPyAI/tamil-terminal-font/releases/latest/download/TamilTerminalMono-Bold.ttf>
 
-**Version 1.8.0** gives **ணீ** and **ளௌ** more room, opens the small loops in **ஷொ** and **ஹூ**, and reduces gaps within words like **புதுப்பிப்பு**. English text, cursor positions and column widths stay the same. [Compare 1.7 and 1.8 at 12 pt](docs/build.md#clarity-at-12-pt).
+**Version 1.9.0** gives the consonants in **கை** and **மொ** more room, opens the arch in **ணி** and shortens the long bars in **பு**, **டி** and **ரி**. Small-size adjustments help separate adjacent strokes in both weights. English text, cursor positions and column widths stay the same. [Compare 1.8 and 1.9 at 12 pt](docs/build.md#letter-widths).
 
-**பதிப்பு 1.8.0** · **ணீ**, **ளௌ** ஆகிய எழுத்துகளில் மெய்யெழுத்துக்குக் கூடுதல் இடம் கிடைக்கிறது. **ஷொ**, **ஹூ** ஆகியவற்றின் சிறிய வளைவுகள் தெளிவாகத் தெரியும். **புதுப்பிப்பு** போன்ற சொற்களில் எழுத்துகளுக்கு இடையே இருந்த அதிகப்படியான இடைவெளி குறைந்துள்ளது. ஆங்கில எழுத்துகளின் அகலமும் சுட்டியின் இடமும் மாறாது.
+**பதிப்பு 1.9.0** · **கை**, **மொ** ஆகியவற்றில் மெய்யெழுத்துக்குக் கூடுதல் இடம் கிடைக்கிறது. **ணி** எழுத்தின் மேல் வளைவு விரிவாகியுள்ளது. **பு**, **டி**, **ரி** ஆகியவற்றில் நீண்டு தெரிந்த கோடுகள் சுருக்கப்பட்டுள்ளன. சிறிய அளவிலும் அடுத்தடுத்த எழுத்துகளைப் பிரித்துப் படிப்பது எளிதாகிறது. ஆங்கில எழுத்துகளின் அகலமும் சுட்டியின் இடமும் மாறாது.
 
-**Try it before installing.** Extract the ZIP and open **Preview.html** in your browser. Choose **Clarity** or type your own text to compare Regular and Bold. You can change the size and try [narrower Tamil letters](#tamil-width). The preview works offline and leaves your Terminal settings unchanged.
+**Try it before installing.** Extract the ZIP and open **Preview.html** in your browser. Choose **Widths** or type your own text to compare Regular and Bold. You can change the size and try [narrower Tamil letters](#tamil-width). The preview works offline and leaves your Terminal settings unchanged.
 
-**நிறுவும் முன் பார்த்துப் படிக்கலாம்.** ZIP கோப்பைப் பிரித்தெடுத்து **Preview.html** கோப்பை உலாவியில் திறக்கவும். **தெளிவு** என்பதைத் தேர்ந்தெடுத்தோ உங்கள் உரையைத் தட்டச்சு செய்தோ இரண்டு எழுத்துருக்களையும் ஒப்பிடலாம். எழுத்தளவையும் தமிழ் எழுத்துகளின் அகலத்தையும் மாற்றிப் பார்க்கலாம். இணைய இணைப்பு தேவையில்லை.
+**நிறுவும் முன் பார்த்துப் படிக்கலாம்.** ZIP கோப்பைப் பிரித்தெடுத்து **Preview.html** கோப்பை உலாவியில் திறக்கவும். **அகலம்** என்பதைத் தேர்ந்தெடுத்தோ உங்கள் உரையைத் தட்டச்சு செய்தோ இரண்டு எழுத்துருக்களையும் ஒப்பிடலாம். எழுத்தளவையும் தமிழ் எழுத்துகளின் அகலத்தையும் மாற்றிப் பார்க்கலாம். இணைய இணைப்பு தேவையில்லை.
 
 ### Regular
 
@@ -63,12 +63,13 @@ Paste these lines into PowerShell to check the result.
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
 Write-Output "கெ கே கை கொ கோ கௌ  |  சென்னை  கோவில்  கண்ணன்  எண்ணெய்  ஔவையார்"
 Write-Output "கி கீ க்  |  நீர், மீன், வீடு  |  கிண்டி. புதுப்பிப்பு.  |  code.py"
+Write-Output "கை மொ ணி பு டி ரி  |  ணீ ளௌ ஷொ ஹூ  |  கைப்பேசியில் புதுப்பிப்பு முடிந்தது."
 Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 ```
 
 ## Tamil width
 
-Both weights use **50** by default. For wider letters like those in 1.6, use **0**. For narrower letters, try **75**. In Windows Terminal's `settings.json`, merge the `axes` entry into the existing `font` object for one profile or for `profiles.defaults`. Keep your other settings.
+Both weights use **50** by default. The width control adjusts 43 Tamil forms, including **பு**, **டி** and **மு**. For wider letters, use **0**. For narrower letters, try **75**. In Windows Terminal's `settings.json`, merge the `axes` entry into the existing `font` object for one profile or for `profiles.defaults`. Keep your other settings.
 
 ```json
 {
@@ -79,7 +80,7 @@ Both weights use **50** by default. For wider letters like those in 1.6, use **0
 }
 ```
 
-The range is **0–100**. The ink in **பு** is about 23% narrower at 50 than at 0. It still occupies two columns, so a higher value can leave more space between letters. To restore the default, remove `TAML` or set it to `50`. [Compare 0, 50 and 100](docs/build.md#tamil-width).
+The range is **0–100**. The ink in **பு** is about 30% narrower at 50 than at 0. It still occupies two columns, so a higher value can leave more space between letters. To restore the default, remove `TAML` or set it to `50`. [Compare 0, 50 and 100](docs/build.md#tamil-width).
 
 **தமிழ் எழுத்துகளின் அகலம்** · இயல்பான மதிப்பு **50**. பழைய அகலத்துக்கு **0** என அமைக்கவும். **பு**, **டி** போன்ற எழுத்துகள் இன்னும் குறுகலாகத் தெரிய, `settings.json` கோப்பில் `font.axes` பகுதியில் `"TAML": 75` எனச் சேர்த்துப் பார்க்கவும். மதிப்பை 0 முதல் 100 வரை அமைக்கலாம். எழுத்து குறுகினாலும் அதற்கு ஒதுக்கப்பட்ட இடம் மாறாது. அதனால் எழுத்துகளுக்கு இடையே கூடுதல் இடைவெளி தெரியலாம்.
 

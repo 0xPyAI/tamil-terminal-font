@@ -1,4 +1,4 @@
-Tamil Terminal Mono 1.8.0
+Tamil Terminal Mono 1.9.0
 https://github.com/0xPyAI/tamil-terminal-font
 
 Try it offline / எழுத்துரு முன்னோட்டம்
@@ -6,11 +6,13 @@ Try it offline / எழுத்துரு முன்னோட்டம்
 Extract the entire ZIP. Open Preview.html in a browser to compare the two
 weights with your own text before installing. Keep both TTF files beside
 Preview.html. The preview leaves your Terminal settings unchanged.
+Choose Widths to compare கை, மொ, ணி and பு in words and on their own.
 Choose Clarity to compare the letter shapes in மணீஷ் and ஹூஸ்டன்.
 
 ZIP கோப்பை முழுவதுமாகப் பிரித்தெடுத்து Preview.html கோப்பை உலாவியில் திறக்கவும்.
 இரண்டு TTF கோப்புகளும் அதே கோப்புறையில் இருக்க வேண்டும். நிறுவும் முன்பே
 உங்கள் உரையைத் தட்டச்சு செய்து இரு எழுத்துருக்களையும் ஒப்பிட்டுப் பார்க்கலாம்.
+கை, மொ, ணி, பு ஆகியவற்றைத் தனியாகவும் சொற்களிலும் ஒப்பிட அகலம் என்பதைத் தேர்ந்தெடுக்கவும்.
 மணீஷ், ஹூஸ்டன் போன்ற சொற்களை ஒப்பிடத் தெளிவு என்பதைத் தேர்ந்தெடுக்கவும்.
 இணைய இணைப்பு தேவையில்லை.
 
@@ -52,6 +54,7 @@ Try this in PowerShell / PowerShell-இல் இதை முயற்சி �
 Write-Output "வணக்கம், உலகம்! கணினி. நன்றி! தமிழில் எழுதுகிறேன். புதுப்பிப்பு... ௧௨௩ 123"
 Write-Output "கெ கே கை கொ கோ கௌ  |  சென்னை  கோவில்  கண்ணன்  எண்ணெய்  ஔவையார்"
 Write-Output "கி கீ க்  |  நீர், மீன், வீடு  |  கிண்டி. புதுப்பிப்பு.  |  code.py"
+Write-Output "கை மொ ணி பு டி ரி  |  ணீ ளௌ ஷொ ஹூ  |  கைப்பேசியில் புதுப்பிப்பு முடிந்தது."
 Write-Output "1/4  𑿐  |  1/2  𑿑  |  3/4  𑿓"
 
 For the 51 Tamil fractions and other symbols, try 16 pt or larger.
@@ -75,7 +78,7 @@ the existing font object. Keep your other settings.
   }
 }
 
-Both weights accept 0 to 100. For the wider forms from 1.6, use 0.
+Both weights accept 0 to 100. For wider forms, use 0.
 Narrower letters use the same columns and can leave more space between
 them. English stays unchanged. Remove TAML or set it to 50 to restore the
 default.
